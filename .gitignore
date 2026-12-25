@@ -1,0 +1,17 @@
+node_modules/
+coverage/
+# Built by `pnpm run build` for the package (tsconfig.build.json).
+dist/
+
+# What `pnpm run build:web` builds for the package (orca-plugin/scripts/build-web.ts).
+dist/
+
+# Each machine keeps its own project configuration; only the example is shared.
+projects/*.json
+!projects/example.json
+
+# Retro reports (.claude/skills/retro), kept in the main checkout only.
+.reports/
+
+# The names nothing published may carry, one per line (ADR 0023). Never versioned.
+.private-names

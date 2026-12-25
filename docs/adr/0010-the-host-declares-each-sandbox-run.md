@@ -1,0 +1,13 @@
+# The host declares each sandbox run; nothing infers it
+
+The Orca panel shows which sandbox runs are going on. Until now it worked that out from three sources, none of them its own: a live ticket lock, a run log with no `Run complete` line, and no journal event after the run started that ends its step (`overtaken()` in `orca-plugin/src/live.ts`). A reviewer also had to be on the sha the journal reviews. That rule lived only in the panel, so each new journal event had to be added to `overtaken()` by hand, and no test failed when it was not. The screen walk and the store fill write no run log, so the panel could not see them at all.
+
+The host now declares each sandbox run as its Run site opens: one file under `.sandcastle/sandbox-runs/`, written atomically, holding the ticket, the role, the reviewer when there is one, the sha, the start time, the identity of the process (as in `lock.ts`) and the log path, or none. The Run site's `close` withdraws it once the sandbox has closed. A sandbox that does not close in its time may still run, so its declaration stays until the sandbox does close, or until its tick ends and the Sweep removes it. A sandbox run is going on while its file is there and `isLive` says its process lives. A core module reads the declarations, the slot locks and the ticket locks, and the panel only shapes what it returns. No sandbox mounts the folder, like `.sandcastle/locks`.
+
+We kept the inference and moved it into the core as the other option. That puts the rule next to the code that writes the logs, but it is still a guess built from logs, locks and the journal, and it still cannot see a role that writes no log.
+
+## Consequences
+
+- A dead tick leaves its declarations behind. Readers ignore one whose process is not live, and the Sweep removes them as each tick starts, as it does with run services. The one exception is `readDeclaredLogs`, which the panel's live view polls every second for the run logs it fingerprints (jhancarlosmj/conductor#35): asking each process whether it lives would cost a `ps` per declaration, and a dead run's log no longer grows, so it only keeps one file in the fingerprint until the next Sweep. What the panel shows as running still comes from `readSandboxRuns`, which asks.
+- Only the Run site writes declarations, so this waits on jhancarlosmj/conductor#11. Every role gets one from that single place.
+- The panel drops `overtaken()`, the parsing of `RUN_STARTED` and `RUN_COMPLETE` for liveness, the check of a reviewer's log against the journal's sha, and its own regex that told ticket locks from the others: the core module now says which tickets a live tick holds. It still reads the end of a log to show it.

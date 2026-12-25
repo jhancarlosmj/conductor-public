@@ -1,0 +1,65 @@
+{
+  "name": "@jhancarlosmj/conductor",
+  "version": "0.1.0",
+  "description": "Runs coding agents on a GitHub repository's tickets inside macOS sandboxes.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jhancarlosmj/conductor-public.git"
+  },
+  "homepage": "https://github.com/jhancarlosmj/conductor-public#readme",
+  "bugs": {
+    "url": "https://github.com/jhancarlosmj/conductor-public/issues"
+  },
+  "type": "module",
+  "bin": {
+    "conductor": "dist/src/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "packageManager": "pnpm@12.11.2",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "check": "pnpm run check:agent && pnpm run test:host && pnpm run check:panel",
+    "check:agent": "pnpm run typecheck && pnpm run lint && vitest run --config vitest.agent.config.ts",
+    "check:agent:seatbelt": "vitest run --config vitest.seatbelt.config.ts test/agent-check.seatbelt.test.ts",
+    "check:panel": "orca plugin types orca-plugin --json > /dev/null && tsc --project orca-plugin && orca plugin test orca-plugin && orca plugin check orca-plugin && orca plugin validate orca-plugin && node --run build && node --run build:web && orca plugin validate dist/orca-plugin",
+    "typecheck": "tsc --project tsconfig.json",
+    "build": "rm -rf dist && node --run typecheck && tsc --project tsconfig.build.json && mkdir -p dist/bin && cp bin/git dist/bin/git && mkdir -p dist/scripts && cp scripts/create-github-app.sh dist/scripts/ && cp -R templates dist/templates && node orca-plugin/scripts/copy-plugin.ts",
+    "prepack": "node --run pack:require-pnpm && node --run build && node --run build:web",
+    "pack:require-pnpm": "node -e \"process.env.npm_config_user_agent?.startsWith('pnpm/') || (console.error('Empaqueta con pnpm pack o pnpm publish: npm deja el Sandcastle parcheado del paquete sin sus dependencias (ADR 0021).'), process.exit(1))\"",
+    "lint": "eslint . && prettier --check .",
+    "test": "vitest run",
+    "test:host": "vitest run --config vitest.host.config.ts",
+    "test:github": "vitest run --config vitest.github.config.ts",
+    "test:docker": "vitest run --config vitest.docker.config.ts",
+    "test:seatbelt": "vitest run --config vitest.seatbelt.config.ts",
+    "init": "node src/cli.ts init",
+    "doctor": "node src/cli.ts doctor",
+    "tick": "node src/cli.ts tick",
+    "format": "prettier --write .",
+    "build:web": "node orca-plugin/scripts/build-web.ts"
+  },
+  "dependencies": {
+    "@ai-hero/sandcastle": "0.20.0"
+  },
+  "bundleDependencies": [
+    "@ai-hero/sandcastle"
+  ],
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.2",
+    "esbuild": "0.28.2",
+    "eslint": "10.14.0",
+    "prettier": "3.9.10",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.1",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  // What the package runs (ADR 0021): src/ but its tests, built to dist/src/
+  // with every relative import's .ts rewritten to .js, and the panel's modules
+  // the panel's commands load (ADR 0022), built to dist/orca-plugin/src/.
+  // bin/git goes beside them, in dist/bin/, as in the checkout (package.json's
+  // build).
+  // It only emits: the build runs `typecheck` first, which checks the same
+  // files with tsconfig.json. Checked here, the panel's type-only imports of
+  // `#conductor/` would fail for a path the emit never writes.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "noCheck": true,
+    "rewriteRelativeImportExtensions": true,
+    "rootDir": ".",
+    "outDir": "dist"
+  },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts"]
+}

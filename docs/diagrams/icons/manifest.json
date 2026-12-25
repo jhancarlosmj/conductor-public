@@ -1,0 +1,166 @@
+{
+  "apple": {
+    "source": "svgl",
+    "url": "https://svgl.app/library/apple.svg",
+    "file": "apple.svg",
+    "bytes": 678,
+    "dark_file": "apple_dark.svg",
+    "dark_url": "https://svgl.app/library/apple_dark.svg"
+  },
+  "github": {
+    "source": "svgl",
+    "url": "https://svgl.app/library/github_light.svg",
+    "file": "github.svg",
+    "bytes": 997,
+    "dark_file": "github_dark.svg",
+    "dark_url": "https://svgl.app/library/github_dark.svg"
+  },
+  "git": {
+    "source": "svgl",
+    "url": "https://svgl.app/library/git.svg",
+    "file": "git.svg",
+    "bytes": 484
+  },
+  "docker": {
+    "source": "svgl",
+    "url": "https://svgl.app/library/docker.svg",
+    "file": "docker.svg",
+    "bytes": 1488
+  },
+  "pnpm": {
+    "source": "svgl",
+    "url": "https://svgl.app/library/pnpm.svg",
+    "file": "pnpm.svg",
+    "bytes": 1616,
+    "dark_file": "pnpm_dark.svg",
+    "dark_url": "https://svgl.app/library/pnpm_dark.svg"
+  },
+  "typescript": {
+    "source": "svgl",
+    "url": "https://svgl.app/library/typescript.svg",
+    "file": "typescript.svg",
+    "bytes": 1744
+  },
+  "anthropic": {
+    "source": "svgl",
+    "url": "https://svgl.app/library/anthropic_black.svg",
+    "file": "anthropic.svg",
+    "bytes": 347,
+    "dark_file": "anthropic_dark.svg",
+    "dark_url": "https://svgl.app/library/anthropic_white.svg"
+  },
+  "launchd": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/clock.svg",
+    "file": "launchd.svg",
+    "bytes": 344
+  },
+  "tick": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/terminal.svg",
+    "file": "tick.svg",
+    "bytes": 337
+  },
+  "config": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/file-json.svg",
+    "file": "config.svg",
+    "bytes": 616
+  },
+  "ticklog": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/scroll-text.svg",
+    "file": "ticklog.svg",
+    "bytes": 498
+  },
+  "panel": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/panel-right.svg",
+    "file": "panel.svg",
+    "bytes": 364
+  },
+  "journal": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/book-open.svg",
+    "file": "journal.svg",
+    "bytes": 477
+  },
+  "runs": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/file-check.svg",
+    "file": "runs.svg",
+    "bytes": 480
+  },
+  "token": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/key-round.svg",
+    "file": "token.svg",
+    "bytes": 530
+  },
+  "agentclone": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/git-branch.svg",
+    "file": "agentclone.svg",
+    "bytes": 391
+  },
+  "copies": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/copy.svg",
+    "file": "copies.svg",
+    "bytes": 411
+  },
+  "results": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/folder-check.svg",
+    "file": "results.svg",
+    "bytes": 451
+  },
+  "storecopies": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/package.svg",
+    "file": "storecopies.svg",
+    "bytes": 521
+  },
+  "agent": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/bot.svg",
+    "file": "agent.svg",
+    "bytes": 451
+  },
+  "reviewer": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/scan-search.svg",
+    "file": "reviewer.svg",
+    "bytes": 510
+  },
+  "stack": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/server.svg",
+    "file": "stack.svg",
+    "bytes": 487
+  },
+  "harness": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/monitor-check.svg",
+    "file": "harness.svg",
+    "bytes": 418
+  },
+  "fill": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/package-plus.svg",
+    "file": "fill.svg",
+    "bytes": 569
+  },
+  "hooks": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/shield-check.svg",
+    "file": "hooks.svg",
+    "bytes": 495
+  },
+  "child": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/shield.svg",
+    "file": "child.svg",
+    "bytes": 460
+  }
+}

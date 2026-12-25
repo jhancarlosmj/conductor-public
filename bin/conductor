@@ -1,0 +1,5 @@
+#!/usr/bin/env node
+// The checkout's own `conductor`, which `conductor init` names in the launchd
+// job when none is installed on the PATH (jhancarlosmj/conductor#68): it runs
+// the checkout's .ts files, as `pnpm run` does.
+import '../src/cli.ts';

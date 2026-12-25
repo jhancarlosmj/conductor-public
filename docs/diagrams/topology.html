@@ -1,0 +1,1122 @@
+<!doctype html>
+<!-- Source of topology.html. Edit this file, then run: python3 docs/diagrams/build.py
+     Every box and arrow names the file (and line) or ADR it comes from: in the box,
+     and in full in the tables under the canvas. Coordinates: a node's `left` is its
+     centre minus 66, its `top` is its tile's top; the canvas is 1480 x 1190. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Conductor topology</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --color-paper: oklch(98.5% 0.004 250);
+        --color-paper-2: oklch(96.5% 0.005 252);
+        --color-rule: oklch(93% 0.007 255);
+        --color-rule-2: oklch(83% 0.011 255);
+        --color-muted: oklch(56% 0.013 255);
+        --color-neutral: oklch(46% 0.015 255);
+        --color-ink-2: oklch(34% 0.018 257);
+        --color-ink: oklch(24% 0.02 258);
+        --color-accent: oklch(58% 0.2 256);
+        --color-graphite: oklch(24% 0.018 260);
+        /* sandboxes: warm */
+        --color-g1: oklch(68% 0.15 55);
+        --color-g1-soft: oklch(78% 0.12 55);
+        --color-g1-ink: oklch(52% 0.14 50);
+        --color-g1-tint: oklch(96.5% 0.015 60 / 0.5);
+        /* the project's clone: accent */
+        --color-accent-soft: oklch(58% 0.2 256 / 0.45);
+        --color-accent-tint: oklch(97% 0.012 256 / 0.5);
+        --font-display: ui-sans-serif, system-ui, -apple-system, 'Helvetica Neue', sans-serif;
+        --font-body: ui-sans-serif, system-ui, -apple-system, 'Helvetica Neue', sans-serif;
+        --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+        --space-xs: 4px;
+        --space-sm: 8px;
+        --space-md: 16px;
+        --space-lg: 24px;
+        --space-xl: 40px;
+        --space-2xl: 64px;
+        --radius-card: 10px;
+        --radius-tile: 12px;
+        --color-veil: oklch(98.5% 0.004 250 / 0.78);
+      }
+      [data-theme='dark'] {
+        color-scheme: dark;
+        --color-paper: oklch(18% 0.012 255);
+        --color-paper-2: oklch(22% 0.014 255);
+        --color-rule: oklch(24% 0.013 255);
+        --color-rule-2: oklch(38% 0.018 255);
+        --color-muted: oklch(65% 0.014 255);
+        --color-neutral: oklch(72% 0.012 255);
+        --color-ink-2: oklch(85% 0.01 255);
+        --color-ink: oklch(94% 0.008 255);
+        --color-accent: oklch(70% 0.16 256);
+        --color-graphite: oklch(31% 0.02 260);
+        --color-g1: oklch(70% 0.14 55);
+        --color-g1-soft: oklch(58% 0.11 55);
+        --color-g1-ink: oklch(78% 0.12 55);
+        --color-g1-tint: oklch(26% 0.03 60 / 0.4);
+        --color-accent-soft: oklch(70% 0.16 256 / 0.5);
+        --color-accent-tint: oklch(28% 0.045 256 / 0.35);
+        --color-veil: oklch(18% 0.012 255 / 0.78);
+      }
+      .kicker,
+      .node .role,
+      .node .cite,
+      .el,
+      .legend,
+      .foot,
+      .g-label .gc {
+        letter-spacing: 0.04em;
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        overflow-x: clip;
+      }
+      body {
+        background: var(--color-paper);
+        color: var(--color-ink);
+        font-family: var(--font-body);
+        padding: var(--space-xl) var(--space-lg) var(--space-2xl);
+      }
+      .page {
+        width: fit-content;
+        max-width: 100%;
+        margin: 0 auto;
+      }
+
+      .head {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: var(--space-lg);
+        align-items: end;
+        padding-bottom: var(--space-md);
+        border-bottom: 1px solid var(--color-rule-2);
+        margin-bottom: var(--space-lg);
+      }
+      .kicker {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--color-accent);
+        margin-bottom: var(--space-sm);
+      }
+      h1 {
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: clamp(22px, 4vw, 30px);
+        letter-spacing: -0.005em;
+        line-height: 1.2;
+      }
+      .lede {
+        max-width: 420px;
+        font-size: 12px;
+        line-height: 1.7;
+        color: var(--color-neutral);
+        padding-bottom: 2px;
+      }
+
+      .scroller {
+        overflow-x: auto;
+        border: 1px solid var(--color-rule-2);
+        border-radius: var(--radius-card);
+      }
+      .canvas {
+        position: relative;
+        width: 1480px;
+        height: 1190px;
+        background: var(--color-paper);
+        background-image:
+          linear-gradient(var(--color-rule) 1px, transparent 1px),
+          linear-gradient(90deg, var(--color-rule) 1px, transparent 1px);
+        background-size: 24px 24px;
+        background-position: -1px -1px;
+      }
+
+      .group {
+        position: absolute;
+        border-radius: var(--radius-tile);
+      }
+      .g-label {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-family: var(--font-display);
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--color-neutral);
+        white-space: nowrap;
+      }
+      .g-label img {
+        width: 14px;
+        height: 14px;
+      }
+      .g-label .gc {
+        font-family: var(--font-mono);
+        font-size: 9px;
+        font-weight: 400;
+        color: var(--color-muted);
+      }
+      .g-label img.dk,
+      .tile img.dk {
+        display: none;
+      }
+      [data-theme='dark'] .g-label img.lt,
+      [data-theme='dark'] .tile img.lt {
+        display: none;
+      }
+      [data-theme='dark'] .g-label img.dk,
+      [data-theme='dark'] .tile img.dk {
+        display: block;
+      }
+      .group.host {
+        border: 1.5px solid var(--color-ink-2);
+        background: var(--color-paper-2);
+      }
+      .group.host > .g-label {
+        color: var(--color-ink);
+      }
+      .group.ga {
+        border: 1.5px solid var(--color-g1);
+        background: var(--color-g1-tint);
+      }
+      .group.ga > .g-label {
+        color: var(--color-g1-ink);
+      }
+      .group.gb {
+        border: 1.5px solid var(--color-accent-soft);
+        background: var(--color-accent-tint);
+      }
+      .group.gb > .g-label {
+        color: var(--color-accent);
+      }
+      .group.gn {
+        border: 1.5px dashed var(--color-rule-2);
+        background: var(--color-paper);
+      }
+      .group.out {
+        border: 1.5px dashed var(--color-neutral);
+      }
+      .group.out > .g-label {
+        color: var(--color-ink);
+      }
+
+      .node {
+        position: absolute;
+        width: 132px;
+        text-align: center;
+      }
+      .tile {
+        width: 60px;
+        height: 60px;
+        margin: 0 auto;
+        border-radius: var(--radius-tile);
+        background: #fff;
+        border: 1px solid var(--color-rule-2);
+        display: grid;
+        place-items: center;
+        box-shadow: 0 1px 2px oklch(24% 0.02 258 / 0.05);
+      }
+      .tile img {
+        width: 34px;
+        height: 34px;
+        object-fit: contain;
+      }
+      .node .name {
+        font-family: var(--font-display);
+        font-weight: 600;
+        font-size: 13px;
+        margin-top: var(--space-sm);
+      }
+      .node .role {
+        font-family: var(--font-mono);
+        font-size: 9.5px;
+        color: var(--color-muted);
+        margin-top: 2px;
+      }
+      .node .cite {
+        font-family: var(--font-mono);
+        font-size: 8.5px;
+        color: var(--color-accent);
+        margin-top: 2px;
+      }
+      .node .name span,
+      .node .role span,
+      .node .cite span {
+        background: var(--color-veil);
+        backdrop-filter: blur(1.5px);
+        padding: 0 var(--space-xs);
+        border-radius: 3px;
+      }
+
+      svg.edges {
+        position: absolute;
+        inset: 0;
+        width: 1480px;
+        height: 1190px;
+        pointer-events: none;
+      }
+      .e {
+        stroke: var(--color-accent);
+        stroke-width: 1.6;
+        fill: none;
+      }
+      .n {
+        stroke: var(--color-neutral);
+        stroke-width: 1.4;
+        fill: none;
+      }
+      .dash {
+        stroke-dasharray: 4 5;
+      }
+      .el {
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        fill: var(--color-neutral);
+        paint-order: stroke;
+        stroke: var(--color-paper);
+        stroke-width: 4px;
+        stroke-linejoin: round;
+      }
+      .el.a {
+        fill: var(--color-accent);
+      }
+
+      .legend {
+        display: flex;
+        gap: var(--space-lg);
+        align-items: center;
+        margin-top: var(--space-md);
+        font-family: var(--font-mono);
+        font-size: 10px;
+        color: var(--color-muted);
+        flex-wrap: wrap;
+      }
+      .legend .sw {
+        display: inline-block;
+        width: 30px;
+        vertical-align: middle;
+        margin-right: 6px;
+        border-top: 1.6px solid var(--color-accent);
+      }
+      .legend .sw.n {
+        border-color: var(--color-neutral);
+        border-top-width: 1.4px;
+      }
+      .legend .sw.dash {
+        border-top-style: dashed;
+      }
+
+      h2 {
+        font-family: var(--font-display);
+        font-size: 15px;
+        font-weight: 700;
+        margin: var(--space-xl) 0 var(--space-sm);
+      }
+      p.note {
+        font-size: 12px;
+        line-height: 1.6;
+        color: var(--color-neutral);
+        max-width: 900px;
+        margin-bottom: var(--space-sm);
+      }
+      table {
+        border-collapse: collapse;
+        font-size: 11.5px;
+        line-height: 1.5;
+        width: 100%;
+        max-width: 1480px;
+      }
+      th,
+      td {
+        text-align: left;
+        vertical-align: top;
+        padding: 5px 10px;
+        border-bottom: 1px solid var(--color-rule-2);
+      }
+      th {
+        font-family: var(--font-display);
+        font-weight: 600;
+        color: var(--color-ink-2);
+        background: var(--color-paper-2);
+      }
+      td code,
+      p.note code {
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+      }
+      td.src {
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        color: var(--color-accent);
+      }
+      td.num {
+        font-family: var(--font-mono);
+        white-space: nowrap;
+      }
+
+      .foot {
+        margin-top: var(--space-xl);
+        padding-top: var(--space-md);
+        border-top: 1px solid var(--color-rule-2);
+        display: flex;
+        justify-content: space-between;
+        gap: var(--space-md);
+        flex-wrap: wrap;
+        font-family: var(--font-mono);
+        font-size: 10px;
+        color: var(--color-muted);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header class="head">
+        <div>
+          <div class="kicker">conductor / docs/diagrams / 2026-12</div>
+          <h1>Conductor topology</h1>
+        </div>
+        <p class="lede">
+          What runs on the host, what runs inside a sandbox, and what lies outside the machine. Each
+          box names the file or ADR it comes from; the tables under the canvas give every source in
+          full.
+        </p>
+      </header>
+
+      <div class="scroller">
+        <div class="canvas">
+          <!-- GROUPS ============================================================ -->
+          <div class="group host" style="left: 20px; top: 40px; width: 1068px; height: 1110px">
+            <div class="g-label">
+              <img class="lt" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbDpzcGFjZT0icHJlc2VydmUiIHdpZHRoPSIyMDkiIGhlaWdodD0iMjU2IiB2aWV3Qm94PSIwIDAgODE0IDEwMDAiPjxwYXRoIGQ9Ik03ODguMSAzNDAuOWMtNS44IDQuNS0xMDguMiA2Mi4yLTEwOC4yIDE5MC41IDAgMTQ4LjQgMTMwLjMgMjAwLjkgMTM0LjIgMjAyLjItLjYgMy4yLTIwLjcgNzEuOS02OC43IDE0MS45LTQyLjggNjEuNi04Ny41IDEyMy4xLTE1NS41IDEyMy4xcy04NS41LTM5LjUtMTY0LTM5LjVjLTc2LjUgMC0xMDMuNyA0MC44LTE2NS45IDQwLjhzLTEwNS42LTU3LTE1NS41LTEyN0M0Ni43IDc5MC43IDAgNjYzIDAgNTQxLjhjMC0xOTQuNCAxMjYuNC0yOTcuNSAyNTAuOC0yOTcuNSA2Ni4xIDAgMTIxLjIgNDMuNCAxNjIuNyA0My40IDM5LjUgMCAxMDEuMS00NiAxNzYuMy00NiAyOC41IDAgMTMwLjkgMi42IDE5OC4zIDk5LjJ6bS0yMzQtMTgxLjVjMzEuMS0zNi45IDUzLjEtODguMSA1My4xLTEzOS4zIDAtNy4xLS42LTE0LjMtMS45LTIwLjEtNTAuNiAxLjktMTEwLjggMzMuNy0xNDcuMSA3NS44LTI4LjUgMzIuNC01NS4xIDgzLjYtNTUuMSAxMzUuNSAwIDcuOCAxLjMgMTUuNiAxLjkgMTguMSAzLjIuNiA4LjQgMS4zIDEzLjYgMS4zIDQ1LjQgMCAxMDIuNS0zMC40IDEzNS41LTcxLjN6Ii8+PC9zdmc+" alt="" /><img
+                class="dk"
+                src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbDpzcGFjZT0icHJlc2VydmUiIHdpZHRoPSIyMDkiIGhlaWdodD0iMjU2IiB2aWV3Qm94PSIwIDAgODE0IDEwMDAiPjxwYXRoIGZpbGw9IiNmZmYiIGQ9Ik03ODguMSAzNDAuOWMtNS44IDQuNS0xMDguMiA2Mi4yLTEwOC4yIDE5MC41IDAgMTQ4LjQgMTMwLjMgMjAwLjkgMTM0LjIgMjAyLjItLjYgMy4yLTIwLjcgNzEuOS02OC43IDE0MS45LTQyLjggNjEuNi04Ny41IDEyMy4xLTE1NS41IDEyMy4xcy04NS41LTM5LjUtMTY0LTM5LjVjLTc2LjUgMC0xMDMuNyA0MC44LTE2NS45IDQwLjhzLTEwNS42LTU3LTE1NS41LTEyN0M0Ni43IDc5MC43IDAgNjYzIDAgNTQxLjhjMC0xOTQuNCAxMjYuNC0yOTcuNSAyNTAuOC0yOTcuNSA2Ni4xIDAgMTIxLjIgNDMuNCAxNjIuNyA0My40IDM5LjUgMCAxMDEuMS00NiAxNzYuMy00NiAyOC41IDAgMTMwLjkgMi42IDE5OC4zIDk5LjJ6bS0yMzQtMTgxLjVjMzEuMS0zNi45IDUzLjEtODguMSA1My4xLTEzOS4zIDAtNy4xLS42LTE0LjMtMS45LTIwLjEtNTAuNiAxLjktMTEwLjggMzMuNy0xNDcuMSA3NS44LTI4LjUgMzIuNC01NS4xIDgzLjYtNTUuMSAxMzUuNSAwIDcuOCAxLjMgMTUuNiAxLjkgMTguMSAzLjIuNiA4LjQgMS4zIDEzLjYgMS4zIDQ1LjQgMCAxMDIuNS0zMC40IDEzNS41LTcxLjN6Ii8+PC9zdmc+"
+                alt=""
+              />Host · macOS <span class="gc">src/main.ts:2 · README.md:3</span>
+            </div>
+          </div>
+          <div class="group gn" style="left: 744px; top: 84px; width: 320px; height: 206px">
+            <div class="g-label">Orca <span class="gc">orca-plugin/ · ADR 0011</span></div>
+          </div>
+          <div class="group gb" style="left: 44px; top: 320px; width: 1020px; height: 380px">
+            <div class="g-label">
+              &lt;clonePath&gt; · the project's clone, its .sandcastle/
+              <span class="gc">src/host-files.ts:28 · no sandbox mounts it</span>
+            </div>
+          </div>
+          <div class="group ga" style="left: 44px; top: 730px; width: 880px; height: 220px">
+            <div class="g-label">Sandcastle seatbelt() <span class="gc">ADR 0006</span></div>
+          </div>
+          <div class="group out" style="left: 1120px; top: 40px; width: 340px; height: 910px">
+            <div class="g-label">Outside the host</div>
+          </div>
+          <div class="group gn" style="left: 1200px; top: 90px; width: 180px; height: 610px">
+            <div class="g-label">
+              <img class="lt" src="data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgMTAyNCAxMDI0IiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDI0IiBoZWlnaHQ9IjEwMjQiIGZpbGw9Im5vbmUiPjxwYXRoIGZpbGw9IiMxYjFmMjMiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTUxMiAwQzIyOS4xMiAwIDAgMjI5LjEyIDAgNTEyYzAgMjI2LjU2IDE0Ni41NiA0MTcuOTIgMzUwLjA4IDQ4NS43NiAyNS42IDQuNDggMzUuMi0xMC44OCAzNS4yLTI0LjMyIDAtMTIuMTYtLjY0LTUyLjQ4LS42NC05NS4zNi0xMjguNjQgMjMuNjgtMTYxLjkyLTMxLjM2LTE3Mi4xNi02MC4xNi01Ljc2LTE0LjcyLTMwLjcyLTYwLjE2LTUyLjQ4LTcyLjMyLTE3LjkyLTkuNi00My41Mi0zMy4yOC0uNjQtMzMuOTIgNDAuMzItLjY0IDY5LjEyIDM3LjEyIDc4LjcyIDUyLjQ4IDQ2LjA4IDc3LjQ0IDExOS42OCA1NS42OCAxNDkuMTIgNDIuMjQgNC40OC0zMy4yOCAxNy45Mi01NS42OCAzMi42NC02OC40OC0xMTMuOTItMTIuOC0yMzIuOTYtNTYuOTYtMjMyLjk2LTI1Mi44IDAtNTUuNjggMTkuODQtMTAxLjc2IDUyLjQ4LTEzNy42LTUuMTItMTIuOC0yMy4wNC02NS4yOCA1LjEyLTEzNS42OCAwIDAgNDIuODgtMTMuNDQgMTQwLjggNTIuNDggNDAuOTYtMTEuNTIgODQuNDgtMTcuMjggMTI4LTE3LjI4czg3LjA0IDUuNzYgMTI4IDE3LjI4Yzk3LjkyLTY2LjU2IDE0MC44LTUyLjQ4IDE0MC44LTUyLjQ4IDI4LjE2IDcwLjQgMTAuMjQgMTIyLjg4IDUuMTIgMTM1LjY4IDMyLjY0IDM1Ljg0IDUyLjQ4IDgxLjI4IDUyLjQ4IDEzNy42IDAgMTk2LjQ4LTExOS42OCAyNDAtMjMzLjYgMjUyLjggMTguNTYgMTYgMzQuNTYgNDYuNzIgMzQuNTYgOTQuNzIgMCA2OC40OC0uNjQgMTIzLjUyLS42NCAxNDAuOCAwIDEzLjQ0IDkuNiAyOS40NCAzNS4yIDI0LjMyQzg3Ny40NCA5MjkuOTIgMTAyNCA3MzcuOTIgMTAyNCA1MTIgMTAyNCAyMjkuMTIgNzk0Ljg4IDAgNTEyIDAiIGNsaXAtcnVsZT0iZXZlbm9kZCIvPjwvc3ZnPg==" alt="" /><img
+                class="dk"
+                src="data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgMTAyNCAxMDI0IiBmaWxsPSJub25lIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPgo8cGF0aCBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGNsaXAtcnVsZT0iZXZlbm9kZCIgZD0iTTggMEMzLjU4IDAgMCAzLjU4IDAgOEMwIDExLjU0IDIuMjkgMTQuNTMgNS40NyAxNS41OUM1Ljg3IDE1LjY2IDYuMDIgMTUuNDIgNi4wMiAxNS4yMUM2LjAyIDE1LjAyIDYuMDEgMTQuMzkgNi4wMSAxMy43MkM0IDE0LjA5IDMuNDggMTMuMjMgMy4zMiAxMi43OEMzLjIzIDEyLjU1IDIuODQgMTEuODQgMi41IDExLjY1QzIuMjIgMTEuNSAxLjgyIDExLjEzIDIuNDkgMTEuMTJDMy4xMiAxMS4xMSAzLjU3IDExLjcgMy43MiAxMS45NEM0LjQ0IDEzLjE1IDUuNTkgMTIuODEgNi4wNSAxMi42QzYuMTIgMTIuMDggNi4zMyAxMS43MyA2LjU2IDExLjUzQzQuNzggMTEuMzMgMi45MiAxMC42NCAyLjkyIDcuNThDMi45MiA2LjcxIDMuMjMgNS45OSAzLjc0IDUuNDNDMy42NiA1LjIzIDMuMzggNC40MSAzLjgyIDMuMzFDMy44MiAzLjMxIDQuNDkgMy4xIDYuMDIgNC4xM0M2LjY2IDMuOTUgNy4zNCAzLjg2IDguMDIgMy44NkM4LjcgMy44NiA5LjM4IDMuOTUgMTAuMDIgNC4xM0MxMS41NSAzLjA5IDEyLjIyIDMuMzEgMTIuMjIgMy4zMUMxMi42NiA0LjQxIDEyLjM4IDUuMjMgMTIuMyA1LjQzQzEyLjgxIDUuOTkgMTMuMTIgNi43IDEzLjEyIDcuNThDMTMuMTIgMTAuNjUgMTEuMjUgMTEuMzMgOS40NyAxMS41M0M5Ljc2IDExLjc4IDEwLjAxIDEyLjI2IDEwLjAxIDEzLjAxQzEwLjAxIDE0LjA4IDEwIDE0Ljk0IDEwIDE1LjIxQzEwIDE1LjQyIDEwLjE1IDE1LjY3IDEwLjU1IDE1LjU5QzEzLjcxIDE0LjUzIDE2IDExLjUzIDE2IDhDMTYgMy41OCAxMi40MiAwIDggMFoiIHRyYW5zZm9ybT0ic2NhbGUoNjQpIiBmaWxsPSIjZmZmZiIvPgo8L3N2Zz4K"
+                alt=""
+              />GitHub
+            </div>
+          </div>
+
+          <!-- EDGES ============================================================= -->
+          <svg class="edges" viewBox="0 0 1480 1190" aria-hidden="true">
+            <defs>
+              <marker
+                id="ar"
+                viewBox="0 0 10 10"
+                refX="8"
+                refY="5"
+                markerWidth="6.5"
+                markerHeight="6.5"
+                orient="auto-start-reverse"
+              >
+                <path d="M0 0 L10 5 L0 10 z" fill="context-stroke" />
+              </marker>
+            </defs>
+
+            <!-- 1 launchd -> checkout -->
+            <path class="e" d="M168 160 H236" marker-end="url(#ar)" />
+            <text class="el a" x="202" y="152" text-anchor="middle">1</text>
+            <!-- 2 launchd -> tick log -->
+            <path class="n" d="M134 126 V104 H554 V126" marker-end="url(#ar)" />
+            <text class="el" x="470" y="98" text-anchor="middle">2 stdout</text>
+            <!-- 3 checkout -> config -->
+            <path class="n" d="M308 160 H376" marker-end="url(#ar)" />
+            <text class="el" x="342" y="152" text-anchor="middle">3</text>
+            <!-- 4 checkout -> GitHub Issues -->
+            <path class="e" d="M274 126 V74 H1290 V126" marker-end="url(#ar)" />
+            <text class="el a" x="700" y="68" text-anchor="middle">
+              4 gh: issues, labels, comments, pull requests
+            </text>
+            <!-- 5 checkout -> journal, sandbox-runs -->
+            <path class="n" d="M274 250 V300 H950 V376" marker-end="url(#ar)" />
+            <path class="n" d="M822 300 V376" marker-end="url(#ar)" />
+            <text class="el" x="560" y="292" text-anchor="middle">5 writes, declares</text>
+            <!-- 6 panel -> panel-reads.ts -->
+            <path class="n" d="M868 160 H936" marker-end="url(#ar)" />
+            <text class="el" x="902" y="152" text-anchor="middle">6</text>
+            <!-- 7 panel-reads.ts -> sandbox-runs, journal -->
+            <path class="n dash" d="M990 250 V376" marker-end="url(#ar)" />
+            <path class="n dash" d="M1010 250 V340 H846 V376" marker-end="url(#ar)" />
+            <text class="el" x="904" y="334" text-anchor="middle">7 reads</text>
+            <!-- 8 panel -> GitHub Issues, read-only -->
+            <path class="n dash" d="M834 126 V120 H1180 V160 H1256" marker-end="url(#ar)" />
+            <text class="el" x="1004" y="112" text-anchor="middle">8 gh, read-only</text>
+            <!-- 9 panel -> tick log -->
+            <path class="n dash" d="M800 160 H592" marker-end="url(#ar)" />
+            <text class="el" x="696" y="152" text-anchor="middle">9 reads</text>
+
+            <!-- 10, 11 trusted clone <-> origin -->
+            <path class="e" d="M1008 562 H1252" marker-end="url(#ar)" />
+            <text class="el a" x="1130" y="554" text-anchor="middle">11 push · ff merge</text>
+            <path class="e" d="M1252 578 H1012" marker-end="url(#ar)" />
+            <text class="el a" x="1130" y="596" text-anchor="middle">10 fetch base</text>
+            <!-- 12, 13 trusted clone <-> agent's clone -->
+            <path class="n" d="M940 562 H872" marker-end="url(#ar)" />
+            <text class="el" x="906" y="554" text-anchor="middle">12</text>
+            <path class="e" d="M872 578 H936" marker-end="url(#ar)" />
+            <text class="el a" x="906" y="596" text-anchor="middle">13</text>
+            <!-- 14 trusted clone -> site copies -->
+            <path class="n" d="M974 536 V518 H706 V536" marker-end="url(#ar)" />
+            <text class="el" x="770" y="512" text-anchor="middle">14</text>
+            <!-- 15 token and hooks -> site copies -->
+            <path class="n" d="M682 500 V536" marker-end="url(#ar)" />
+            <text class="el" x="674" y="522" text-anchor="end">15</text>
+            <!-- 16 agent's clone -> agent -->
+            <path class="n" d="M834 660 V786" marker-end="url(#ar)" />
+            <text class="el" x="844" y="724">16 rw, exposed</text>
+            <!-- 17 site copies -> the other five sandboxes -->
+            <path class="n" d="M694 660 V786" marker-end="url(#ar)" />
+            <path class="n" d="M694 768 H122 V786" marker-end="url(#ar)" />
+            <path class="n" d="M262 768 V786" marker-end="url(#ar)" />
+            <path class="n" d="M402 768 V786" marker-end="url(#ar)" />
+            <path class="n" d="M542 768 V786" marker-end="url(#ar)" />
+            <text class="el" x="192" y="783" text-anchor="middle">17 one copy each</text>
+            <!-- 18 store -> store copies -->
+            <path class="n" d="M240 570 H172" marker-end="url(#ar)" />
+            <text class="el" x="206" y="562" text-anchor="middle">18</text>
+            <!-- 19 store-fill -> store -->
+            <path class="n" d="M286 786 V660" marker-end="url(#ar)" />
+            <text class="el" x="296" y="720">19 pnpm fetch</text>
+            <!-- 20 walk-harness -> walk results -->
+            <path class="n" d="M426 786 V660" marker-end="url(#ar)" />
+            <text class="el" x="436" y="720">20 rw</text>
+            <!-- 21 walk-harness <-> walk child -->
+            <path class="n" d="M402 910 V986" marker-end="url(#ar)" />
+            <path class="n" d="M426 986 V910" marker-end="url(#ar)" />
+            <text class="el" x="436" y="972">21 two FIFOs</text>
+            <!-- 22 Docker -> agent, reviewer, walk-stack -->
+            <path class="n" d="M694 986 V910" marker-end="url(#ar)" />
+            <path class="n" d="M674 986 V972 H566 V910" marker-end="url(#ar)" />
+            <path class="n" d="M714 986 V972 H846 V910" marker-end="url(#ar)" />
+            <text class="el" x="620" y="964" text-anchor="middle">22 URLs</text>
+            <!-- 23 agent, reviewer -> Anthropic API -->
+            <path class="e" d="M868 820 H1252" marker-end="url(#ar)" />
+            <text class="el a" x="1060" y="812" text-anchor="middle">23 Claude Code</text>
+            <path class="e" d="M740 910 V930 H1302 V910" marker-end="url(#ar)" />
+            <text class="el a" x="1200" y="924" text-anchor="middle">23</text>
+          </svg>
+
+          <!-- NODES ============================================================= -->
+          <!-- row A, tiles at 130 -->
+          <div class="node" style="left: 68px; top: 130px">
+            <div class="tile"><img src="data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjk0LjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1jbG9jayIKICB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciCiAgd2lkdGg9IjI0IgogIGhlaWdodD0iMjQiCiAgdmlld0JveD0iMCAwIDI0IDI0IgogIGZpbGw9Im5vbmUiCiAgc3Ryb2tlPSIjM2Q0NjYwIgogIHN0cm9rZS13aWR0aD0iMS43IgogIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIKICBzdHJva2UtbGluZWpvaW49InJvdW5kIgo+CiAgPGNpcmNsZSBjeD0iMTIiIGN5PSIxMiIgcj0iMTAiIC8+CiAgPHBhdGggZD0iTTEyIDZ2Nmw0IDIiIC8+Cjwvc3ZnPgo=" alt="" /></div>
+            <div class="name"><span>launchd</span></div>
+            <div class="role"><span>a tick every few min</span></div>
+            <div class="cite"><span>src/main.ts:1</span></div>
+          </div>
+          <div class="node" style="left: 208px; top: 130px">
+            <div class="tile"><img src="data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjk0LjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS10ZXJtaW5hbCIKICB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciCiAgd2lkdGg9IjI0IgogIGhlaWdodD0iMjQiCiAgdmlld0JveD0iMCAwIDI0IDI0IgogIGZpbGw9Im5vbmUiCiAgc3Ryb2tlPSIjM2Q0NjYwIgogIHN0cm9rZS13aWR0aD0iMS43IgogIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIKICBzdHJva2UtbGluZWpvaW49InJvdW5kIgo+CiAgPHBhdGggZD0iTTEyIDE5aDgiIC8+CiAgPHBhdGggZD0ibTQgMTcgNi02LTYtNiIgLz4KPC9zdmc+Cg==" alt="" /></div>
+            <div class="name"><span>Conductor</span></div>
+            <div class="role"><span>conductor tick</span></div>
+            <div class="cite"><span>src/main.ts · bin/git</span></div>
+          </div>
+          <div class="node" style="left: 348px; top: 130px">
+            <div class="tile"><img src="data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjk0LjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1maWxlLWpzb24iCiAgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIgogIHdpZHRoPSIyNCIKICBoZWlnaHQ9IjI0IgogIHZpZXdCb3g9IjAgMCAyNCAyNCIKICBmaWxsPSJub25lIgogIHN0cm9rZT0iIzNkNDY2MCIKICBzdHJva2Utd2lkdGg9IjEuNyIKICBzdHJva2UtbGluZWNhcD0icm91bmQiCiAgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIKPgogIDxwYXRoIGQ9Ik02IDIyYTIgMiAwIDAgMS0yLTJWNGEyIDIgMCAwIDEgMi0yaDhhMi40IDIuNCAwIDAgMSAxLjcwNC43MDZsMy41ODggMy41ODhBMi40IDIuNCAwIDAgMSAyMCA4djEyYTIgMiAwIDAgMS0yIDJ6IiAvPgogIDxwYXRoIGQ9Ik0xNCAydjVhMSAxIDAgMCAwIDEgMWg1IiAvPgogIDxwYXRoIGQ9Ik0xMCAxMmExIDEgMCAwIDAtMSAxdjFhMSAxIDAgMCAxLTEgMSAxIDEgMCAwIDEgMSAxdjFhMSAxIDAgMCAwIDEgMSIgLz4KICA8cGF0aCBkPSJNMTQgMThhMSAxIDAgMCAwIDEtMXYtMWExIDEgMCAwIDEgMS0xIDEgMSAwIDAgMS0xLTF2LTFhMSAxIDAgMCAwLTEtMSIgLz4KPC9zdmc+Cg==" alt="" /></div>
+            <div class="name"><span>webapp.json</span></div>
+            <div class="role"><span>projects/, ignored</span></div>
+            <div class="cite"><span>README.md:256</span></div>
+          </div>
+          <div class="node" style="left: 488px; top: 130px">
+            <div class="tile"><img src="data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjk0LjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1zY3JvbGwtdGV4dCIKICB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciCiAgd2lkdGg9IjI0IgogIGhlaWdodD0iMjQiCiAgdmlld0JveD0iMCAwIDI0IDI0IgogIGZpbGw9Im5vbmUiCiAgc3Ryb2tlPSIjM2Q0NjYwIgogIHN0cm9rZS13aWR0aD0iMS43IgogIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIKICBzdHJva2UtbGluZWpvaW49InJvdW5kIgo+CiAgPHBhdGggZD0iTTE1IDEyaC01IiAvPgogIDxwYXRoIGQ9Ik0xNSA4aC01IiAvPgogIDxwYXRoIGQ9Ik0xOSAxN1Y1YTIgMiAwIDAgMC0yLTJINCIgLz4KICA8cGF0aCBkPSJNOCAyMWgxMmEyIDIgMCAwIDAgMi0ydi0xYTEgMSAwIDAgMC0xLTFIMTFhMSAxIDAgMCAwLTEgMXYxYTIgMiAwIDEgMS00IDBWNWEyIDIgMCAxIDAtNCAwdjJhMSAxIDAgMCAwIDEgMWgzIiAvPgo8L3N2Zz4K" alt="" /></div>
+            <div class="name"><span>tick log</span></div>
+            <div class="role"><span>launchd appends</span></div>
+            <div class="cite"><span>tick-log.ts:1</span></div>
+          </div>
+          <div class="node" style="left: 768px; top: 130px">
+            <div class="tile"><img src="data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjk0LjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1wYW5lbC1yaWdodCIKICB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciCiAgd2lkdGg9IjI0IgogIGhlaWdodD0iMjQiCiAgdmlld0JveD0iMCAwIDI0IDI0IgogIGZpbGw9Im5vbmUiCiAgc3Ryb2tlPSIjM2Q0NjYwIgogIHN0cm9rZS13aWR0aD0iMS43IgogIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIKICBzdHJva2UtbGluZWpvaW49InJvdW5kIgo+CiAgPHJlY3Qgd2lkdGg9IjE4IiBoZWlnaHQ9IjE4IiB4PSIzIiB5PSIzIiByeD0iMiIgLz4KICA8cGF0aCBkPSJNMTUgM3YxOCIgLz4KPC9zdmc+Cg==" alt="" /></div>
+            <div class="name"><span>Conductor panel</span></div>
+            <div class="role"><span>Orca plugin, reads</span></div>
+            <div class="cite"><span>ADR 0011</span></div>
+          </div>
+          <div class="node" style="left: 908px; top: 130px">
+            <div class="tile"><img src="data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgMjU2IDI1NiIgd2lkdGg9IjI1NiIgaGVpZ2h0PSIyNTYiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgcHJlc2VydmVBc3BlY3RSYXRpbz0ieE1pZFlNaWQiPjxwYXRoIGQ9Ik0yMCAwaDIxNmMxMS4wNDYgMCAyMCA4Ljk1NCAyMCAyMHYyMTZjMCAxMS4wNDYtOC45NTQgMjAtMjAgMjBIMjBjLTExLjA0NiAwLTIwLTguOTU0LTIwLTIwVjIwQzAgOC45NTQgOC45NTQgMCAyMCAwWiIgZmlsbD0iIzMxNzhDNiIvPjxwYXRoIGQ9Ik0xNTAuNTE4IDIwMC40NzV2MjcuNjJjNC40OTIgMi4zMDIgOS44MDUgNC4wMjggMTUuOTM4IDUuMTc5IDYuMTMzIDEuMTUxIDEyLjU5NyAxLjcyNiAxOS4zOTMgMS43MjYgNi42MjIgMCAxMi45MTQtLjYzMyAxOC44NzQtMS44OTkgNS45Ni0xLjI2NiAxMS4xODctMy4zNTIgMTUuNjc4LTYuMjU3IDQuNDkyLTIuOTA2IDguMDQ4LTYuNzA0IDEwLjY2OS0xMS4zOTQgMi42Mi00LjY4OSAzLjkzLTEwLjQ4NiAzLjkzLTE3LjM5MSAwLTUuMDA2LS43NDktOS4zOTQtMi4yNDYtMTMuMTYzYTMwLjc0OCAzMC43NDggMCAwIDAtNi40NzktMTAuMDU1Yy0yLjgyMS0yLjkzNS02LjIwNS01LjU2Ny0xMC4xNDktNy44OTgtMy45NDUtMi4zMy04LjM5NC00LjUzMS0xMy4zNDctNi42MDItMy42MjgtMS40OTctNi44ODEtMi45NDktOS43NjEtNC4zNTktMi44NzktMS40MS01LjMyNy0yLjg0OC03LjM0Mi00LjMxNi0yLjAxNi0xLjQ2Ny0zLjU3MS0zLjAyMS00LjY2NS00LjY2MS0xLjA5NC0xLjY0LTEuNjQxLTMuNDk1LTEuNjQxLTUuNTY3IDAtMS44OTkuNDg5LTMuNjEgMS40NjgtNS4xMzVzMi4zNjItMi44MzQgNC4xNDctMy45MjdjMS43ODUtMS4wOTQgMy45NzMtMS45NDIgNi41NjUtMi41NDcgMi41OTEtLjYwNCA1LjQ3MS0uOTA2IDguNjM4LS45MDYgMi4zMDQgMCA0LjczNy4xNzMgNy4yOTkuNTE4IDIuNTYzLjM0NSA1LjE0Ljg3NyA3LjczMiAxLjU5N2E1My42NjkgNTMuNjY5IDAgMCAxIDcuNTU4IDIuNzE5IDQxLjcgNDEuNyAwIDAgMSA2Ljc4MSAzLjc5N3YtMjUuODA3Yy00LjIwNC0xLjYxMS04Ljc5Ny0yLjgwNS0xMy43NzgtMy41ODItNC45ODEtLjc3Ny0xMC42OTctMS4xNjUtMTcuMTQ3LTEuMTY1LTYuNTY1IDAtMTIuNzg0LjcwNS0xOC42NTggMi4xMTUtNS44NzQgMS40MDktMTEuMDQzIDMuNjEtMTUuNTA2IDYuNjAyLTQuNDYzIDIuOTkzLTcuOTkgNi44MDUtMTAuNTgyIDExLjQzNy0yLjU5MSA0LjYzMi0zLjg4NyAxMC4xNy0zLjg4NyAxNi42MTUgMCA4LjIyOCAyLjM3NSAxNS4yNDggNy4xMjcgMjEuMDYgNC43NTEgNS44MTEgMTEuOTYzIDEwLjczMSAyMS42MzggMTQuNzU5YTI5MS40NTggMjkxLjQ1OCAwIDAgMSAxMC42MjUgNC41NzVjMy4yODMgMS40OTYgNi4xMTkgMy4wNDkgOC41MDkgNC42NiAyLjM5IDEuNjExIDQuMjc2IDMuMzY2IDUuNjU4IDUuMjY1IDEuMzgyIDEuODk5IDIuMDczIDQuMDU3IDIuMDczIDYuNDc0YTkuOTAxIDkuOTAxIDAgMCAxLTEuMjk2IDQuOTYzYy0uODYzIDEuNTI0LTIuMTc0IDIuODQ4LTMuOTMgMy45Ny0xLjc1NiAxLjEyMi0zLjk0NSAxLjk5OS02LjU2NSAyLjYzMi0yLjYyLjYzMy01LjY4Ny45NS05LjIuOTUtNS45ODkgMC0xMS45Mi0xLjA1LTE3Ljc5NC0zLjE1MS01Ljg3NS0yLjEtMTEuMzE3LTUuMjUtMTYuMzI3LTkuNDUxWm0tNDYuMDM2LTY4LjczM0gxNDBWMTA5SDQxdjIyLjc0MmgzNS4zNDVWMjMzaDI4LjEzN1YxMzEuNzQyWiIgZmlsbD0iI0ZGRiIvPjwvc3ZnPg==" alt="" /></div>
+            <div class="name"><span>panel-reads.ts</span></div>
+            <div class="role"><span>only core import</span></div>
+            <div class="cite"><span>src/panel-reads.ts</span></div>
+          </div>
+
+          <!-- row B1, tiles at 380 -->
+          <div class="node" style="left: 628px; top: 380px">
+            <div class="tile"><img src="data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjk0LjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1rZXktcm91bmQiCiAgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIgogIHdpZHRoPSIyNCIKICBoZWlnaHQ9IjI0IgogIHZpZXdCb3g9IjAgMCAyNCAyNCIKICBmaWxsPSJub25lIgogIHN0cm9rZT0iIzNkNDY2MCIKICBzdHJva2Utd2lkdGg9IjEuNyIKICBzdHJva2UtbGluZWNhcD0icm91bmQiCiAgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIKPgogIDxwYXRoIGQ9Ik0yLjU4NiAxNy40MTRBMiAyIDAgMCAwIDIgMTguODI4VjIxYTEgMSAwIDAgMCAxIDFoM2ExIDEgMCAwIDAgMS0xdi0xYTEgMSAwIDAgMSAxLTFoMWExIDEgMCAwIDAgMS0xdi0xYTEgMSAwIDAgMSAxLTFoLjE3MmEyIDIgMCAwIDAgMS40MTQtLjU4NmwuODE0LS44MTRhNi41IDYuNSAwIDEgMC00LTR6IiAvPgogIDxjaXJjbGUgY3g9IjE2LjUiIGN5PSI3LjUiIHI9Ii41IiBmaWxsPSJjdXJyZW50Q29sb3IiIC8+Cjwvc3ZnPgo=" alt="" /></div>
+            <div class="name"><span>.env · .git/hooks</span></div>
+            <div class="role"><span>token, git hooks</span></div>
+            <div class="cite"><span>site-copies.ts:106</span></div>
+          </div>
+          <div class="node" style="left: 768px; top: 380px">
+            <div class="tile"><img src="data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjk0LjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1ib29rLW9wZW4iCiAgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIgogIHdpZHRoPSIyNCIKICBoZWlnaHQ9IjI0IgogIHZpZXdCb3g9IjAgMCAyNCAyNCIKICBmaWxsPSJub25lIgogIHN0cm9rZT0iIzNkNDY2MCIKICBzdHJva2Utd2lkdGg9IjEuNyIKICBzdHJva2UtbGluZWNhcD0icm91bmQiCiAgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIKPgogIDxwYXRoIGQ9Ik0xMiA1djE2IiAvPgogIDxwYXRoIGQ9Ik0yMC4wMDEgMTlBMiAyIDAgMCAwIDIyIDE3VjVhMiAyIDAgMCAwLTEuOTk5LTJMMTYgMy4wMDJBNSA1IDAgMCAwIDEyIDVhNSA1IDAgMCAwLTQtMkg0YTIgMiAwIDAgMC0yIDJ2MTJhMiAyIDAgMCAwIDEuOTk5IDJIOGE1IDUgMCAwIDEgNCAyIDUgNSAwIDAgMSA0LTJ6IiAvPgo8L3N2Zz4K" alt="" /></div>
+            <div class="name"><span>journal · locks</span></div>
+            <div class="role"><span>events, slots, logs</span></div>
+            <div class="cite"><span>host-files.ts:29</span></div>
+          </div>
+          <div class="node" style="left: 908px; top: 380px">
+            <div class="tile"><img src="data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjk0LjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1maWxlLWNoZWNrIgogIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIKICB3aWR0aD0iMjQiCiAgaGVpZ2h0PSIyNCIKICB2aWV3Qm94PSIwIDAgMjQgMjQiCiAgZmlsbD0ibm9uZSIKICBzdHJva2U9IiMzZDQ2NjAiCiAgc3Ryb2tlLXdpZHRoPSIxLjciCiAgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIgogIHN0cm9rZS1saW5lam9pbj0icm91bmQiCj4KICA8cGF0aCBkPSJNNiAyMmEyIDIgMCAwIDEtMi0yVjRhMiAyIDAgMCAxIDItMmg4YTIuNCAyLjQgMCAwIDEgMS43MDQuNzA2bDMuNTg4IDMuNTg4QTIuNCAyLjQgMCAwIDEgMjAgOHYxMmEyIDIgMCAwIDEtMiAyeiIgLz4KICA8cGF0aCBkPSJNMTQgMnY1YTEgMSAwIDAgMCAxIDFoNSIgLz4KICA8cGF0aCBkPSJtOSAxNSAyIDIgNC00IiAvPgo8L3N2Zz4K" alt="" /></div>
+            <div class="name"><span>sandbox-runs/</span></div>
+            <div class="role"><span>one file per run</span></div>
+            <div class="cite"><span>ADR 0010</span></div>
+          </div>
+
+          <!-- row B2, tiles at 540 -->
+          <div class="node" style="left: 68px; top: 540px">
+            <div class="tile"><img src="data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjk0LjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1wYWNrYWdlIgogIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIKICB3aWR0aD0iMjQiCiAgaGVpZ2h0PSIyNCIKICB2aWV3Qm94PSIwIDAgMjQgMjQiCiAgZmlsbD0ibm9uZSIKICBzdHJva2U9IiMzZDQ2NjAiCiAgc3Ryb2tlLXdpZHRoPSIxLjciCiAgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIgogIHN0cm9rZS1saW5lam9pbj0icm91bmQiCj4KICA8cGF0aCBkPSJNMTEgMjEuNzNhMiAyIDAgMCAwIDIgMGw3LTRBMiAyIDAgMCAwIDIxIDE2VjhhMiAyIDAgMCAwLTEtMS43M2wtNy00YTIgMiAwIDAgMC0yIDBsLTcgNEEyIDIgMCAwIDAgMyA4djhhMiAyIDAgMCAwIDEgMS43M3oiIC8+CiAgPHBhdGggZD0iTTEyIDIyVjEyIiAvPgogIDxwb2x5bGluZSBwb2ludHM9IjMuMjkgNyAxMiAxMiAyMC43MSA3IiAvPgogIDxwYXRoIGQ9Im03LjUgNC4yNyA5IDUuMTUiIC8+Cjwvc3ZnPgo=" alt="" /></div>
+            <div class="name"><span>store copies</span></div>
+            <div class="role"><span>one per run, rw</span></div>
+            <div class="cite"><span>pnpm-store.ts:245</span></div>
+          </div>
+          <div class="node" style="left: 208px; top: 540px">
+            <div class="tile"><img src="data:image/svg+xml;base64,PHN2ZyB2ZXJzaW9uPSIxLjEiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIHByZXNlcnZlQXNwZWN0UmF0aW89InhNaWRZTWlkIG1lZXQiIHZpZXdCb3g9Ijc2LjU4OTg3MjQ0ODk3OTU4IDQ0IDE2NC4wMDc3NTUxMDIwNDA2OCAxNjQiIHdpZHRoPSIxNjAuMDEiIGhlaWdodD0iMTYwIj48ZGVmcz48cGF0aCBkPSJNMjM3LjYgOTVMMTg3LjYgOTVMMTg3LjYgNDVMMjM3LjYgNDVMMjM3LjYgOTVaIiBpZD0iYXJOUm9LNDM1Ij48L3BhdGg+PHBhdGggZD0iTTE4Mi41OSA5NUwxMzIuNTkgOTVMMTMyLjU5IDQ1TDE4Mi41OSA0NUwxODIuNTkgOTVaIiBpZD0iYTNIMldVN1B4Ij48L3BhdGg+PHBhdGggZD0iTTEyNy41OSA5NUw3Ny41OSA5NUw3Ny41OSA0NUwxMjcuNTkgNDVMMTI3LjU5IDk1WiIgaWQ9ImIxREluTTU2dmwiPjwvcGF0aD48cGF0aCBkPSJNMjM3LjYgMTUwTDE4Ny42IDE1MEwxODcuNiAxMDBMMjM3LjYgMTAwTDIzNy42IDE1MFoiIGlkPSJhN0xGbGdRSXd1Ij48L3BhdGg+PHBhdGggZD0iTTE4Mi41OSAxNTBMMTMyLjU5IDE1MEwxMzIuNTkgMTAwTDE4Mi41OSAxMDBMMTgyLjU5IDE1MFoiIGlkPSJhbXdMaVpjdW8iPjwvcGF0aD48cGF0aCBkPSJNMTgyLjU5IDIwNUwxMzIuNTkgMjA1TDEzMi41OSAxNTVMMTgyLjU5IDE1NUwxODIuNTkgMjA1WiIgaWQ9ImYzUGV1NVJXYW4iPjwvcGF0aD48cGF0aCBkPSJNMjM3LjYgMjA1TDE4Ny42IDIwNUwxODcuNiAxNTVMMjM3LjYgMTU1TDIzNy42IDIwNVoiIGlkPSJhNkRYQmZxUGEiPjwvcGF0aD48cGF0aCBkPSJNMTI3LjU5IDIwNUw3Ny41OSAyMDVMNzcuNTkgMTU1TDEyNy41OSAxNTVMMTI3LjU5IDIwNVoiIGlkPSJjMUdXU1RIMXo3Ij48L3BhdGg+PC9kZWZzPjxnPjxnPjx1c2UgeGxpbms6aHJlZj0iI2FyTlJvSzQzNSIgb3BhY2l0eT0iMSIgZmlsbD0iI2Y5YWQwMCIgZmlsbC1vcGFjaXR5PSIxIj48L3VzZT48L2c+PGc+PHVzZSB4bGluazpocmVmPSIjYTNIMldVN1B4IiBvcGFjaXR5PSIxIiBmaWxsPSIjZjlhZDAwIiBmaWxsLW9wYWNpdHk9IjEiPjwvdXNlPjwvZz48Zz48dXNlIHhsaW5rOmhyZWY9IiNiMURJbk01NnZsIiBvcGFjaXR5PSIxIiBmaWxsPSIjZjlhZDAwIiBmaWxsLW9wYWNpdHk9IjEiPjwvdXNlPjwvZz48Zz48dXNlIHhsaW5rOmhyZWY9IiNhN0xGbGdRSXd1IiBvcGFjaXR5PSIxIiBmaWxsPSIjZjlhZDAwIiBmaWxsLW9wYWNpdHk9IjEiPjwvdXNlPjwvZz48Zz48dXNlIHhsaW5rOmhyZWY9IiNhbXdMaVpjdW8iIG9wYWNpdHk9IjEiIGZpbGw9IiM0ZTRlNGUiIGZpbGwtb3BhY2l0eT0iMSI+PC91c2U+PC9nPjxnPjx1c2UgeGxpbms6aHJlZj0iI2YzUGV1NVJXYW4iIG9wYWNpdHk9IjEiIGZpbGw9IiM0ZTRlNGUiIGZpbGwtb3BhY2l0eT0iMSI+PC91c2U+PC9nPjxnPjx1c2UgeGxpbms6aHJlZj0iI2E2RFhCZnFQYSIgb3BhY2l0eT0iMSIgZmlsbD0iIzRlNGU0ZSIgZmlsbC1vcGFjaXR5PSIxIj48L3VzZT48L2c+PGc+PHVzZSB4bGluazpocmVmPSIjYzFHV1NUSDF6NyIgb3BhY2l0eT0iMSIgZmlsbD0iIzRlNGU0ZSIgZmlsbC1vcGFjaXR5PSIxIj48L3VzZT48L2c+PC9nPjwvc3ZnPgo=" alt="" /></div>
+            <div class="name"><span>pnpm store</span></div>
+            <div class="role"><span>pnpm/store</span></div>
+            <div class="cite"><span>ADR 0003</span></div>
+          </div>
+          <div class="node" style="left: 348px; top: 540px">
+            <div class="tile"><img src="data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjk0LjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1mb2xkZXItY2hlY2siCiAgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIgogIHdpZHRoPSIyNCIKICBoZWlnaHQ9IjI0IgogIHZpZXdCb3g9IjAgMCAyNCAyNCIKICBmaWxsPSJub25lIgogIHN0cm9rZT0iIzNkNDY2MCIKICBzdHJva2Utd2lkdGg9IjEuNyIKICBzdHJva2UtbGluZWNhcD0icm91bmQiCiAgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIKPgogIDxwYXRoIGQ9Ik0yMCAyMGEyIDIgMCAwIDAgMi0yVjhhMiAyIDAgMCAwLTItMmgtNy45YTIgMiAwIDAgMS0xLjY5LS45TDkuNiAzLjlBMiAyIDAgMCAwIDcuOTMgM0g0YTIgMiAwIDAgMC0yIDJ2MTNhMiAyIDAgMCAwIDIgMloiIC8+CiAgPHBhdGggZD0ibTkgMTMgMiAyIDQtNCIgLz4KPC9zdmc+Cg==" alt="" /></div>
+            <div class="name"><span>walk results</span></div>
+            <div class="role"><span>walks/&lt;ticket&gt;</span></div>
+            <div class="cite"><span>ADR 0008</span></div>
+          </div>
+          <div class="node" style="left: 628px; top: 540px">
+            <div class="tile"><img src="data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjk0LjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1jb3B5IgogIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIKICB3aWR0aD0iMjQiCiAgaGVpZ2h0PSIyNCIKICB2aWV3Qm94PSIwIDAgMjQgMjQiCiAgZmlsbD0ibm9uZSIKICBzdHJva2U9IiMzZDQ2NjAiCiAgc3Ryb2tlLXdpZHRoPSIxLjciCiAgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIgogIHN0cm9rZS1saW5lam9pbj0icm91bmQiCj4KICA8cmVjdCB3aWR0aD0iMTQiIGhlaWdodD0iMTQiIHg9IjgiIHk9IjgiIHJ4PSIyIiByeT0iMiIgLz4KICA8cGF0aCBkPSJNNCAxNmMtMS4xIDAtMi0uOS0yLTJWNGMwLTEuMS45LTIgMi0yaDEwYzEuMSAwIDIgLjkgMiAyIiAvPgo8L3N2Zz4K" alt="" /></div>
+            <div class="name"><span>site copies</span></div>
+            <div class="role"><span>one per site</span></div>
+            <div class="cite"><span>site-copies.ts:231</span></div>
+          </div>
+          <div class="node" style="left: 768px; top: 540px">
+            <div class="tile"><img src="data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjk0LjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1naXQtYnJhbmNoIgogIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIKICB3aWR0aD0iMjQiCiAgaGVpZ2h0PSIyNCIKICB2aWV3Qm94PSIwIDAgMjQgMjQiCiAgZmlsbD0ibm9uZSIKICBzdHJva2U9IiMzZDQ2NjAiCiAgc3Ryb2tlLXdpZHRoPSIxLjciCiAgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIgogIHN0cm9rZS1saW5lam9pbj0icm91bmQiCj4KICA8cGF0aCBkPSJNMTUgNmE5IDkgMCAwIDAtOSA5VjMiIC8+CiAgPGNpcmNsZSBjeD0iMTgiIGN5PSI2IiByPSIzIiAvPgogIDxjaXJjbGUgY3g9IjYiIGN5PSIxOCIgcj0iMyIgLz4KPC9zdmc+Cg==" alt="" /></div>
+            <div class="name"><span>agent's clone</span></div>
+            <div class="role"><span>runs/&lt;ticket&gt;/clone</span></div>
+            <div class="cite"><span>ADR 0006</span></div>
+          </div>
+          <div class="node" style="left: 908px; top: 540px">
+            <div class="tile"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHByZXNlcnZlQXNwZWN0UmF0aW89InhNaWRZTWlkIiB2aWV3Qm94PSIwIDAgMjU2IDI1NiI+CiAgPHBhdGggZD0iTTI1MS4xNyAxMTYuNiAxMzkuNCA0LjgyYTE2LjQ5IDE2LjQ5IDAgMCAwLTIzLjMxIDBsLTIzLjIxIDIzLjIgMjkuNDQgMjkuNDVhMTkuNTcgMTkuNTcgMCAwIDEgMjQuOCAyNC45NmwyOC4zNyAyOC4zOGExOS42MSAxOS42MSAwIDEgMS0xMS43NSAxMS4wNkwxMzcuMjggOTUuNHY2OS42NGExOS42MiAxOS42MiAwIDEgMS0xNi4xMy0uNTdWOTQuMmExOS42MSAxOS42MSAwIDAgMS0xMC42NS0yNS43M0w4MS40NiAzOS40NCA0LjgzIDExNi4wOGExNi40OSAxNi40OSAwIDAgMCAwIDIzLjMyTDExNi42IDI1MS4xN2ExNi40OSAxNi40OSAwIDAgMCAyMy4zMiAwbDExMS4yNS0xMTEuMjVhMTYuNSAxNi41IDAgMCAwIDAtMjMuMzMiIGZpbGw9IiNERTRDMzYiLz4KPC9zdmc+Cg==" alt="" /></div>
+            <div class="name"><span>trusted clone</span></div>
+            <div class="role"><span>no sandbox mounts it</span></div>
+            <div class="cite"><span>ADR 0005</span></div>
+          </div>
+
+          <!-- row C, tiles at 790: one sandbox per role (src/site-roles.ts) -->
+          <div class="node" style="left: 68px; top: 790px">
+            <div class="tile"><img src="data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjk0LjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1zaGllbGQtY2hlY2siCiAgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIgogIHdpZHRoPSIyNCIKICBoZWlnaHQ9IjI0IgogIHZpZXdCb3g9IjAgMCAyNCAyNCIKICBmaWxsPSJub25lIgogIHN0cm9rZT0iIzNkNDY2MCIKICBzdHJva2Utd2lkdGg9IjEuNyIKICBzdHJva2UtbGluZWNhcD0icm91bmQiCiAgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIKPgogIDxwYXRoIGQ9Ik0yMCAxM2MwIDUtMy41IDcuNS03LjY2IDguOTVhMSAxIDAgMCAxLS42Ny0uMDFDNy41IDIwLjUgNCAxOCA0IDEzVjZhMSAxIDAgMCAxIDEtMWMyIDAgNC41LTEuMiA2LjI0LTIuNzJhMS4xNyAxLjE3IDAgMCAxIDEuNTIgMEMxNC41MSAzLjgxIDE3IDUgMTkgNWExIDEgMCAwIDEgMSAxeiIgLz4KICA8cGF0aCBkPSJtOSAxMiAyIDIgNC00IiAvPgo8L3N2Zz4K" alt="" /></div>
+            <div class="name"><span>hooks-check</span></div>
+            <div class="role"><span>hook install at base</span></div>
+            <div class="cite"><span>site-roles.ts:241</span></div>
+          </div>
+          <div class="node" style="left: 208px; top: 790px">
+            <div class="tile"><img src="data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjk0LjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1wYWNrYWdlLXBsdXMiCiAgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIgogIHdpZHRoPSIyNCIKICBoZWlnaHQ9IjI0IgogIHZpZXdCb3g9IjAgMCAyNCAyNCIKICBmaWxsPSJub25lIgogIHN0cm9rZT0iIzNkNDY2MCIKICBzdHJva2Utd2lkdGg9IjEuNyIKICBzdHJva2UtbGluZWNhcD0icm91bmQiCiAgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIKPgogIDxwYXRoIGQ9Ik0xMiAyMlYxMiIgLz4KICA8cGF0aCBkPSJNMTYgMTdoNiIgLz4KICA8cGF0aCBkPSJNMTkgMTR2NiIgLz4KICA8cGF0aCBkPSJNMjEgMTAuNTM1VjhhMiAyIDAgMCAwLTEtMS43M2wtNy00YTIgMiAwIDAgMC0yIDBsLTcgNEEyIDIgMCAwIDAgMyA4djhhMiAyIDAgMCAwIDEgMS43MjlsNyA0YTIgMiAwIDAgMCAyIC4wMDFsMS42NzUtLjk1NSIgLz4KICA8cGF0aCBkPSJNMy4yOSA3IDEyIDEybDguNzEtNSIgLz4KICA8cGF0aCBkPSJtNy41IDQuMjcgOC45OTcgNS4xNDgiIC8+Cjwvc3ZnPgo=" alt="" /></div>
+            <div class="name"><span>store-fill</span></div>
+            <div class="role"><span>pnpm fetch at base</span></div>
+            <div class="cite"><span>site-roles.ts:228</span></div>
+          </div>
+          <div class="node" style="left: 348px; top: 790px">
+            <div class="tile"><img src="data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjk0LjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1tb25pdG9yLWNoZWNrIgogIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIKICB3aWR0aD0iMjQiCiAgaGVpZ2h0PSIyNCIKICB2aWV3Qm94PSIwIDAgMjQgMjQiCiAgZmlsbD0ibm9uZSIKICBzdHJva2U9IiMzZDQ2NjAiCiAgc3Ryb2tlLXdpZHRoPSIxLjciCiAgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIgogIHN0cm9rZS1saW5lam9pbj0icm91bmQiCj4KICA8cGF0aCBkPSJtOSAxMCAyIDIgNC00IiAvPgogIDxyZWN0IHdpZHRoPSIyMCIgaGVpZ2h0PSIxNCIgeD0iMiIgeT0iMyIgcng9IjIiIC8+CiAgPHBhdGggZD0iTTEyIDE3djQiIC8+CiAgPHBhdGggZD0iTTggMjFoOCIgLz4KPC9zdmc+Cg==" alt="" /></div>
+            <div class="name"><span>walk-harness</span></div>
+            <div class="role"><span>at the exact base</span></div>
+            <div class="cite"><span>site-roles.ts:213</span></div>
+          </div>
+          <div class="node" style="left: 488px; top: 790px">
+            <div class="tile"><img src="data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjk0LjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1zZXJ2ZXIiCiAgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIgogIHdpZHRoPSIyNCIKICBoZWlnaHQ9IjI0IgogIHZpZXdCb3g9IjAgMCAyNCAyNCIKICBmaWxsPSJub25lIgogIHN0cm9rZT0iIzNkNDY2MCIKICBzdHJva2Utd2lkdGg9IjEuNyIKICBzdHJva2UtbGluZWNhcD0icm91bmQiCiAgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIKPgogIDxyZWN0IHdpZHRoPSIyMCIgaGVpZ2h0PSI4IiB4PSIyIiB5PSIyIiByeD0iMiIgcnk9IjIiIC8+CiAgPHJlY3Qgd2lkdGg9IjIwIiBoZWlnaHQ9IjgiIHg9IjIiIHk9IjE0IiByeD0iMiIgcnk9IjIiIC8+CiAgPGxpbmUgeDE9IjYiIHgyPSI2LjAxIiB5MT0iNiIgeTI9IjYiIC8+CiAgPGxpbmUgeDE9IjYiIHgyPSI2LjAxIiB5MT0iMTgiIHkyPSIxOCIgLz4KPC9zdmc+Cg==" alt="" /></div>
+            <div class="name"><span>walk-stack</span></div>
+            <div class="role"><span>stack at agent's sha</span></div>
+            <div class="cite"><span>site-roles.ts:200</span></div>
+          </div>
+          <div class="node" style="left: 628px; top: 790px">
+            <div class="tile"><img src="data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjk0LjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1zY2FuLXNlYXJjaCIKICB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciCiAgd2lkdGg9IjI0IgogIGhlaWdodD0iMjQiCiAgdmlld0JveD0iMCAwIDI0IDI0IgogIGZpbGw9Im5vbmUiCiAgc3Ryb2tlPSIjM2Q0NjYwIgogIHN0cm9rZS13aWR0aD0iMS43IgogIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIKICBzdHJva2UtbGluZWpvaW49InJvdW5kIgo+CiAgPHBhdGggZD0iTTMgN1Y1YTIgMiAwIDAgMSAyLTJoMiIgLz4KICA8cGF0aCBkPSJNMTcgM2gyYTIgMiAwIDAgMSAyIDJ2MiIgLz4KICA8cGF0aCBkPSJNMjEgMTd2MmEyIDIgMCAwIDEtMiAyaC0yIiAvPgogIDxwYXRoIGQ9Ik03IDIxSDVhMiAyIDAgMCAxLTItMnYtMiIgLz4KICA8Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIzIiAvPgogIDxwYXRoIGQ9Im0xNiAxNi0xLjktMS45IiAvPgo8L3N2Zz4K" alt="" /></div>
+            <div class="name"><span>reviewer</span></div>
+            <div class="role"><span>isolated Claude Code</span></div>
+            <div class="cite"><span>site-roles.ts:187</span></div>
+          </div>
+          <div class="node" style="left: 768px; top: 790px">
+            <div class="tile"><img src="data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjk0LjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1ib3QiCiAgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIgogIHdpZHRoPSIyNCIKICBoZWlnaHQ9IjI0IgogIHZpZXdCb3g9IjAgMCAyNCAyNCIKICBmaWxsPSJub25lIgogIHN0cm9rZT0iIzNkNDY2MCIKICBzdHJva2Utd2lkdGg9IjEuNyIKICBzdHJva2UtbGluZWNhcD0icm91bmQiCiAgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIKPgogIDxwYXRoIGQ9Ik0xMiA4VjRIOCIgLz4KICA8cmVjdCB3aWR0aD0iMTYiIGhlaWdodD0iMTIiIHg9IjQiIHk9IjgiIHJ4PSIyIiAvPgogIDxwYXRoIGQ9Ik0yIDE0aDIiIC8+CiAgPHBhdGggZD0iTTIwIDE0aDIiIC8+CiAgPHBhdGggZD0iTTE1IDEzdjIiIC8+CiAgPHBhdGggZD0iTTkgMTN2MiIgLz4KPC9zdmc+Cg==" alt="" /></div>
+            <div class="name"><span>agent</span></div>
+            <div class="role"><span>Claude Code session</span></div>
+            <div class="cite"><span>site-roles.ts:178</span></div>
+          </div>
+
+          <!-- row D, tiles at 990 -->
+          <div class="node" style="left: 348px; top: 990px">
+            <div class="tile"><img src="data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjk0LjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1zaGllbGQiCiAgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIgogIHdpZHRoPSIyNCIKICBoZWlnaHQ9IjI0IgogIHZpZXdCb3g9IjAgMCAyNCAyNCIKICBmaWxsPSJub25lIgogIHN0cm9rZT0iIzNkNDY2MCIKICBzdHJva2Utd2lkdGg9IjEuNyIKICBzdHJva2UtbGluZWNhcD0icm91bmQiCiAgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIKPgogIDxwYXRoIGQ9Ik0yMCAxM2MwIDUtMy41IDcuNS03LjY2IDguOTVhMSAxIDAgMCAxLS42Ny0uMDFDNy41IDIwLjUgNCAxOCA0IDEzVjZhMSAxIDAgMCAxIDEtMWMyIDAgNC41LTEuMiA2LjI0LTIuNzJhMS4xNyAxLjE3IDAgMCAxIDEuNTIgMEMxNC41MSAzLjgxIDE3IDUgMTkgNWExIDEgMCAwIDEgMSAxeiIgLz4KPC9zdmc+Cg==" alt="" /></div>
+            <div class="name"><span>walk child</span></div>
+            <div class="role"><span>sandbox-exec, no net</span></div>
+            <div class="cite"><span>walk-sites.ts:198</span></div>
+          </div>
+          <div class="node" style="left: 628px; top: 990px">
+            <div class="tile"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iIzAwOGZlMiI+CiAgPHBhdGggZD0iTTEzLjk4IDExLjA4aDIuMTJhLjE5LjE5IDAgMCAwIC4xOS0uMTlWOS4wMWEuMTkuMTkgMCAwIDAtLjE5LS4xOWgtMi4xMmEuMTguMTggMCAwIDAtLjE4LjE4djEuOWMwIC4xLjA4LjE4LjE4LjE4bS0yLjk1LTUuNDNoMi4xMmEuMTkuMTkgMCAwIDAgLjE4LS4xOVYzLjU3YS4xOS4xOSAwIDAgMC0uMTgtLjE4aC0yLjEyYS4xOC4xOCAwIDAgMC0uMTkuMTh2MS45YzAgLjEuMDkuMTguMTkuMThtMCAyLjcxaDIuMTJhLjE5LjE5IDAgMCAwIC4xOC0uMThWNi4yOWEuMTkuMTkgMCAwIDAtLjE4LS4xOGgtMi4xMmEuMTguMTggMCAwIDAtLjE5LjE4djEuODljMCAuMS4wOS4xOC4xOS4xOG0tMi45MyAwaDIuMTJhLjE5LjE5IDAgMCAwIC4xOC0uMThWNi4yOWEuMTguMTggMCAwIDAtLjE4LS4xOEg4LjFhLjE4LjE4IDAgMCAwLS4xOC4xOHYxLjg5YzAgLjEuMDguMTguMTguMThtLTIuOTYgMGgyLjExYS4xOS4xOSAwIDAgMCAuMTktLjE4VjYuMjlhLjE4LjE4IDAgMCAwLS4xOS0uMThINS4xNGEuMTkuMTkgMCAwIDAtLjE5LjE4djEuODljMCAuMS4wOC4xOC4xOS4xOG01Ljg5IDIuNzJoMi4xMmEuMTkuMTkgMCAwIDAgLjE4LS4xOVY5LjAxYS4xOS4xOSAwIDAgMC0uMTgtLjE5aC0yLjEyYS4xOC4xOCAwIDAgMC0uMTkuMTh2MS45YzAgLjEuMDkuMTguMTkuMThtLTIuOTMgMGgyLjEyYS4xOC4xOCAwIDAgMCAuMTgtLjE5VjkuMDFhLjE4LjE4IDAgMCAwLS4xOC0uMTlIOC4xYS4xOC4xOCAwIDAgMC0uMTguMTh2MS45YzAgLjEuMDguMTguMTguMThtLTIuOTYgMGgyLjExYS4xOC4xOCAwIDAgMCAuMTktLjE5VjkuMDFhLjE4LjE4IDAgMCAwLS4xOC0uMTlINS4xNGEuMTkuMTkgMCAwIDAtLjE5LjE5djEuODhjMCAuMS4wOC4xOS4xOS4xOW0tMi45MiAwaDIuMTJhLjE4LjE4IDAgMCAwIC4xOC0uMTlWOS4wMWEuMTguMTggMCAwIDAtLjE4LS4xOUgyLjIyYS4xOC4xOCAwIDAgMC0uMTkuMTh2MS45YzAgLjEuMDguMTguMTkuMThtMjEuNTQtMS4xOWMtLjA2LS4wNS0uNjctLjUxLTEuOTUtLjUxLS4zNCAwLS42OC4wMy0xLjAxLjA5YTMuNzcgMy43NyAwIDAgMC0xLjcyLTIuNTdsLS4zNC0uMi0uMjMuMzNhNC42IDQuNiAwIDAgMC0uNiAxLjQzYy0uMjQuOTctLjEgMS44OC40IDIuNjZhNC43IDQuNyAwIDAgMS0xLjc1LjQySC43NmEuNzUuNzUgMCAwIDAtLjc2Ljc1IDExLjM4IDExLjM4IDAgMCAwIC43IDQuMDYgNi4wMyA2LjAzIDAgMCAwIDIuNCAzLjEyYzEuMTguNzMgMy4xIDEuMTQgNS4yOCAxLjE0Ljk4IDAgMS45Ni0uMDggMi45My0uMjZhMTIuMjUgMTIuMjUgMCAwIDAgMy44Mi0xLjQgMTAuNSAxMC41IDAgMCAwIDIuNjEtMi4xM2MxLjI1LTEuNDIgMi0zIDIuNTUtNC40aC4yM2MxLjM3IDAgMi4yMS0uNTUgMi42OC0xIC4zLS4zLjU1LS42Ni43LTEuMDZsLjEtLjI4WiIvPgo8L3N2Zz4K" alt="" /></div>
+            <div class="name"><span>Docker</span></div>
+            <div class="role"><span>run services</span></div>
+            <div class="cite"><span>services.ts:148</span></div>
+          </div>
+
+          <!-- outside the host -->
+          <div class="node" style="left: 1224px; top: 130px">
+            <div class="tile"><img src="data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgMTAyNCAxMDI0IiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDI0IiBoZWlnaHQ9IjEwMjQiIGZpbGw9Im5vbmUiPjxwYXRoIGZpbGw9IiMxYjFmMjMiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTUxMiAwQzIyOS4xMiAwIDAgMjI5LjEyIDAgNTEyYzAgMjI2LjU2IDE0Ni41NiA0MTcuOTIgMzUwLjA4IDQ4NS43NiAyNS42IDQuNDggMzUuMi0xMC44OCAzNS4yLTI0LjMyIDAtMTIuMTYtLjY0LTUyLjQ4LS42NC05NS4zNi0xMjguNjQgMjMuNjgtMTYxLjkyLTMxLjM2LTE3Mi4xNi02MC4xNi01Ljc2LTE0LjcyLTMwLjcyLTYwLjE2LTUyLjQ4LTcyLjMyLTE3LjkyLTkuNi00My41Mi0zMy4yOC0uNjQtMzMuOTIgNDAuMzItLjY0IDY5LjEyIDM3LjEyIDc4LjcyIDUyLjQ4IDQ2LjA4IDc3LjQ0IDExOS42OCA1NS42OCAxNDkuMTIgNDIuMjQgNC40OC0zMy4yOCAxNy45Mi01NS42OCAzMi42NC02OC40OC0xMTMuOTItMTIuOC0yMzIuOTYtNTYuOTYtMjMyLjk2LTI1Mi44IDAtNTUuNjggMTkuODQtMTAxLjc2IDUyLjQ4LTEzNy42LTUuMTItMTIuOC0yMy4wNC02NS4yOCA1LjEyLTEzNS42OCAwIDAgNDIuODgtMTMuNDQgMTQwLjggNTIuNDggNDAuOTYtMTEuNTIgODQuNDgtMTcuMjggMTI4LTE3LjI4czg3LjA0IDUuNzYgMTI4IDE3LjI4Yzk3LjkyLTY2LjU2IDE0MC44LTUyLjQ4IDE0MC44LTUyLjQ4IDI4LjE2IDcwLjQgMTAuMjQgMTIyLjg4IDUuMTIgMTM1LjY4IDMyLjY0IDM1Ljg0IDUyLjQ4IDgxLjI4IDUyLjQ4IDEzNy42IDAgMTk2LjQ4LTExOS42OCAyNDAtMjMzLjYgMjUyLjggMTguNTYgMTYgMzQuNTYgNDYuNzIgMzQuNTYgOTQuNzIgMCA2OC40OC0uNjQgMTIzLjUyLS42NCAxNDAuOCAwIDEzLjQ0IDkuNiAyOS40NCAzNS4yIDI0LjMyQzg3Ny40NCA5MjkuOTIgMTAyNCA3MzcuOTIgMTAyNCA1MTIgMTAyNCAyMjkuMTIgNzk0Ljg4IDAgNTEyIDAiIGNsaXAtcnVsZT0iZXZlbm9kZCIvPjwvc3ZnPg==" alt="" /></div>
+            <div class="name"><span>GitHub Issues</span></div>
+            <div class="role"><span>tickets, labels, PRs</span></div>
+            <div class="cite"><span>trackers/github.ts</span></div>
+          </div>
+          <div class="node" style="left: 1224px; top: 540px">
+            <div class="tile"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHByZXNlcnZlQXNwZWN0UmF0aW89InhNaWRZTWlkIiB2aWV3Qm94PSIwIDAgMjU2IDI1NiI+CiAgPHBhdGggZD0iTTI1MS4xNyAxMTYuNiAxMzkuNCA0LjgyYTE2LjQ5IDE2LjQ5IDAgMCAwLTIzLjMxIDBsLTIzLjIxIDIzLjIgMjkuNDQgMjkuNDVhMTkuNTcgMTkuNTcgMCAwIDEgMjQuOCAyNC45NmwyOC4zNyAyOC4zOGExOS42MSAxOS42MSAwIDEgMS0xMS43NSAxMS4wNkwxMzcuMjggOTUuNHY2OS42NGExOS42MiAxOS42MiAwIDEgMS0xNi4xMy0uNTdWOTQuMmExOS42MSAxOS42MSAwIDAgMS0xMC42NS0yNS43M0w4MS40NiAzOS40NCA0LjgzIDExNi4wOGExNi40OSAxNi40OSAwIDAgMCAwIDIzLjMyTDExNi42IDI1MS4xN2ExNi40OSAxNi40OSAwIDAgMCAyMy4zMiAwbDExMS4yNS0xMTEuMjVhMTYuNSAxNi41IDAgMCAwIDAtMjMuMzMiIGZpbGw9IiNERTRDMzYiLz4KPC9zdmc+Cg==" alt="" /></div>
+            <div class="name"><span>origin</span></div>
+            <div class="role"><span>base branch, pushes</span></div>
+            <div class="cite"><span>ADR 0002</span></div>
+          </div>
+          <div class="node" style="left: 1224px; top: 790px">
+            <div class="tile"><img src="data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjMDAwIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIHN0eWxlPSJmbGV4Om5vbmU7bGluZS1oZWlnaHQ6MSIgdmlld0JveD0iMCAwIDI0IDI0IiB3aWR0aD0iMWVtIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjx0aXRsZT5BbnRocm9waWM8L3RpdGxlPjxwYXRoIGQ9Ik0xMy44MjcgMy41MmgzLjYwM0wyNCAyMGgtMy42MDNsLTYuNTctMTYuNDh6bS03LjI1OCAwaDMuNzY3TDE2LjkwNiAyMGgtMy42NzRsLTEuMzQzLTMuNDYxSDUuMDE3bC0xLjM0NCAzLjQ2SDBMNi41NyAzLjUyMnptNC4xMzIgOS45NTlMOC40NTMgNy42ODcgNi4yMDUgMTMuNDhIMTAuN3oiPjwvcGF0aD48L3N2Zz4=" alt="" /></div>
+            <div class="name"><span>Anthropic API</span></div>
+            <div class="role"><span>agent and reviewers</span></div>
+            <div class="cite"><span>ADR 0009</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="legend">
+        <span><span class="sw"></span>leaves the host, or the run's own session</span>
+        <span><span class="sw n"></span>on the host</span>
+        <span><span class="sw n dash"></span>the panel's reads</span>
+        <span>numbers: the arrows table below</span>
+      </div>
+
+      <h2>What each sandbox gets</h2>
+      <p class="note">
+        From <code>SITE_ROLES</code> in <code>src/site-roles.ts:172-254</code>. Every sandbox also
+        gets, from <code>src/site-sandbox.ts:53-74</code>: <code>CONDUCTOR_SANDBOX=1</code>,
+        Playwright's browsers read-only, Chromium's Mach services, and with a store its pnpm lock
+        folder; and the git paths no sandbox may write, read-only (<code>src/sandbox-git.ts</code>,
+        <code>src/run-site.ts:216</code>). The Claude token is a <code>.sandcastle/.env</code> the
+        host writes in the clone, which Sandcastle reads on the host
+        (<code>src/site-copies.ts:67</code>, ADR 0007, ADR 0008).
+      </p>
+      <table>
+        <tr>
+          <th>Role</th>
+          <th>Clone, read-write</th>
+          <th>Checked out at</th>
+          <th>pnpm store</th>
+          <th>Claude token</th>
+          <th>Run services</th>
+          <th>Ignored files</th>
+          <th>Other host paths</th>
+          <th>Source</th>
+        </tr>
+        <tr>
+          <td>agent</td>
+          <td>
+            its ticket's own clone, at <code>.sandcastle/runs/&lt;ticket&gt;/exposed</code> while it
+            runs
+          </td>
+          <td>the ticket's branch</td>
+          <td>a copy, rw</td>
+          <td>yes</td>
+          <td>yes</td>
+          <td>yes</td>
+          <td>none</td>
+          <td class="src">site-roles.ts:178 · run-clones.ts:112 · ADR 0006</td>
+        </tr>
+        <tr>
+          <td>reviewer</td>
+          <td>a copy under <code>.sandcastle/reviews</code></td>
+          <td>the agent's sha</td>
+          <td>a copy, rw</td>
+          <td>yes</td>
+          <td>yes</td>
+          <td>yes</td>
+          <td>the walk's results, read-only</td>
+          <td class="src">site-roles.ts:187 · ADR 0005 · ADR 0009</td>
+        </tr>
+        <tr>
+          <td>walk-stack</td>
+          <td>a copy under <code>.sandcastle/walk-copies</code></td>
+          <td>the agent's sha</td>
+          <td>a copy of the base's, rw</td>
+          <td>no</td>
+          <td>yes</td>
+          <td>yes</td>
+          <td>the harness's checkout, read-only</td>
+          <td class="src">site-roles.ts:200 · ADR 0008</td>
+        </tr>
+        <tr>
+          <td>walk-harness</td>
+          <td>a copy under <code>.sandcastle/walk-copies</code></td>
+          <td>the exact base</td>
+          <td>a copy of the base's, rw</td>
+          <td>no</td>
+          <td>no</td>
+          <td>no</td>
+          <td>the results folder and the two FIFOs, rw</td>
+          <td class="src">site-roles.ts:213 · ADR 0008</td>
+        </tr>
+        <tr>
+          <td>store-fill</td>
+          <td>a copy under <code>.sandcastle/pnpm/copies</code></td>
+          <td>the base</td>
+          <td>the project's store itself, rw</td>
+          <td>no</td>
+          <td>no</td>
+          <td>no</td>
+          <td>none</td>
+          <td class="src">site-roles.ts:228 · ADR 0003</td>
+        </tr>
+        <tr>
+          <td>hooks-check</td>
+          <td>a copy under <code>.sandcastle/pnpm/copies</code></td>
+          <td>the base</td>
+          <td>none</td>
+          <td>no</td>
+          <td>no</td>
+          <td>no</td>
+          <td>none</td>
+          <td class="src">site-roles.ts:241 · ADR 0004</td>
+        </tr>
+      </table>
+
+      <h2>Arrows</h2>
+      <table>
+        <tr>
+          <th>#</th>
+          <th>From → to</th>
+          <th>What</th>
+          <th>Source</th>
+        </tr>
+        <tr>
+          <td class="num">1</td>
+          <td>launchd → Conductor</td>
+          <td>
+            runs one tick for one project, <code>conductor tick &lt;project&gt;</code>, every few
+            minutes, outside any other Seatbelt sandbox
+          </td>
+          <td class="src">src/main.ts:1-2 · src/tick.ts:6</td>
+        </tr>
+        <tr>
+          <td class="num">2</td>
+          <td>launchd → tick log</td>
+          <td>appends each tick's output to one file per project</td>
+          <td class="src">orca-plugin/src/tick-log.ts:1 · src/host-files.ts:77</td>
+        </tr>
+        <tr>
+          <td class="num">3</td>
+          <td>Conductor → <code>projects/&lt;project&gt;.json</code></td>
+          <td>
+            loads the project's configuration; <code>webapp</code>'s is
+            <code>projects/webapp.json</code>, ignored by git
+          </td>
+          <td class="src">src/main.ts:32 · src/config.ts · README.md:256,364</td>
+        </tr>
+        <tr>
+          <td class="num">4</td>
+          <td>Conductor → GitHub Issues</td>
+          <td>
+            lists the tickets, moves labels, comments, opens pull requests, reads checks, closes;
+            through the host's <code>gh</code>
+          </td>
+          <td class="src">src/trackers/github.ts:113,219,223,230,365</td>
+        </tr>
+        <tr>
+          <td class="num">5</td>
+          <td>Conductor → journal, locks, sandbox-runs</td>
+          <td>
+            writes each ticket's events, holds ticket and slot locks, declares each sandbox run as
+            its site opens and withdraws it once closed, sweeps what a dead tick left
+          </td>
+          <td class="src">src/main.ts:36-40,58 · src/run-site.ts:237 · ADR 0001 · ADR 0010</td>
+        </tr>
+        <tr>
+          <td class="num">6</td>
+          <td>Conductor panel → <code>panel-reads.ts</code></td>
+          <td>the one module of the core the panel's worker imports</td>
+          <td class="src">orca-plugin/src/conductor.ts:78 · ADR 0011</td>
+        </tr>
+        <tr>
+          <td class="num">7</td>
+          <td><code>panel-reads.ts</code> → journal, locks, sandbox-runs</td>
+          <td>replays the journal, reads the locks and the live sandbox runs</td>
+          <td class="src">src/panel-reads.ts:6-24 · src/sandbox-runs.ts:210 · ADR 0010</td>
+        </tr>
+        <tr>
+          <td class="num">8</td>
+          <td>Conductor panel → GitHub Issues</td>
+          <td>
+            read-only <code>gh</code>: issue list, issue view, GraphQL queries; any other command
+            refused
+          </td>
+          <td class="src">orca-plugin/src/github.ts:1-25</td>
+        </tr>
+        <tr>
+          <td class="num">9</td>
+          <td>Conductor panel → tick log</td>
+          <td>reads the last tick's summary</td>
+          <td class="src">orca-plugin/src/tick-log.ts:1-5</td>
+        </tr>
+        <tr>
+          <td class="num">10</td>
+          <td>origin → trusted clone</td>
+          <td>fetches the base, the only source of the base</td>
+          <td class="src">src/trusted-clone.ts:228 · ADR 0005</td>
+        </tr>
+        <tr>
+          <td class="num">11</td>
+          <td>trusted clone → origin</td>
+          <td>
+            pushes the reviewed sha to the ticket's branch, and merges by pushing it to the base as
+            a fast-forward
+          </td>
+          <td class="src">src/trusted-clone.ts:384,410 · ADR 0002 · ADR 0006</td>
+        </tr>
+        <tr>
+          <td class="num">12</td>
+          <td>trusted clone → agent's clone</td>
+          <td>
+            a <code>clonefile(2)</code> copy, set up by the host before any sandbox sees it; kept
+            until the ticket closes
+          </td>
+          <td class="src">src/run-clones.ts:99 · src/site-copies.ts:177 · ADR 0006</td>
+        </tr>
+        <tr>
+          <td class="num">13</td>
+          <td>agent's clone → trusted clone</td>
+          <td>
+            receives the agent's commit with a fetch that checks every object against its hash
+          </td>
+          <td class="src">src/trusted-clone.ts:269 · ADR 0005 · ADR 0006</td>
+        </tr>
+        <tr>
+          <td class="num">14</td>
+          <td>trusted clone → site copies</td>
+          <td>one <code>clonefile(2)</code> copy per site, under the trusted clone's lock</td>
+          <td class="src">src/site-copies.ts:231 · ADR 0006</td>
+        </tr>
+        <tr>
+          <td class="num">15</td>
+          <td><code>.env</code>, <code>.git/hooks</code> → every clone</td>
+          <td>
+            the project's git hooks go into every clone; the token only into the agent's and the
+            reviewers'
+          </td>
+          <td class="src">src/site-copies.ts:67,106,128 · src/site-roles.ts:179,188 · ADR 0004</td>
+        </tr>
+        <tr>
+          <td class="num">16</td>
+          <td>agent's clone → agent</td>
+          <td>
+            moved to <code>exposed</code>, the one path the agent's sandbox may write, only while it
+            runs
+          </td>
+          <td class="src">src/run-clones.ts:112 · src/host-files.ts:55 · ADR 0006</td>
+        </tr>
+        <tr>
+          <td class="num">17</td>
+          <td>site copies → the other five roles</td>
+          <td>one read-write copy each, removed when the run ends</td>
+          <td class="src">src/run-site.ts:288-291 · src/site-roles.ts:192-251</td>
+        </tr>
+        <tr>
+          <td class="num">18</td>
+          <td>pnpm store → store copies</td>
+          <td>one <code>clonefile(2)</code> copy per run, writable, removed after</td>
+          <td class="src">src/pnpm-store.ts:245-258 · ADR 0003</td>
+        </tr>
+        <tr>
+          <td class="num">19</td>
+          <td>store-fill → pnpm store</td>
+          <td>
+            <code>pnpm fetch</code> at the base: the one command that writes the project's store
+          </td>
+          <td class="src">src/pnpm-store.ts:198 · src/site-roles.ts:232 · ADR 0003</td>
+        </tr>
+        <tr>
+          <td class="num">20</td>
+          <td>walk-harness → walk results</td>
+          <td>the one sandbox that may write the results; the reviewer reads them read-only</td>
+          <td class="src">src/site-roles.ts:197,223 · ADR 0008</td>
+        </tr>
+        <tr>
+          <td class="num">21</td>
+          <td>walk-harness ↔ walk child</td>
+          <td>
+            two FIFOs the host makes and relays; the child runs under <code>sandbox-exec</code>,
+            started by the host, with no write, no network and no fork
+          </td>
+          <td class="src">src/screen-walk.ts:478 · src/walk-sites.ts:154,198 · ADR 0008</td>
+        </tr>
+        <tr>
+          <td class="num">22</td>
+          <td>Docker → agent, reviewer, walk-stack</td>
+          <td>
+            one container per service per run, published only on 127.0.0.1; the sandbox gets its
+            URLs as variables
+          </td>
+          <td class="src">
+            src/services.ts:46,148 · src/site-roles.ts:181,190,203 · README.md:131
+          </td>
+        </tr>
+        <tr>
+          <td class="num">23</td>
+          <td>agent, reviewer → Anthropic API</td>
+          <td>
+            Claude Code sessions with the project's <code>CLAUDE_CODE_OAUTH_TOKEN</code>; reviewers
+            load nothing of the project
+          </td>
+          <td class="src">
+            src/sandcastle-runner.ts:253,413,471 · src/agent-token.ts:7 · ADR 0009
+          </td>
+        </tr>
+      </table>
+
+      <h2>Boxes</h2>
+      <table>
+        <tr>
+          <th>Box</th>
+          <th>Where</th>
+          <th>Source</th>
+        </tr>
+        <tr>
+          <td>launchd</td>
+          <td>runs each project's tick and keeps its log</td>
+          <td class="src">src/main.ts:1 · src/tick.ts:6 · orca-plugin/src/tick-log.ts:1</td>
+        </tr>
+        <tr>
+          <td>Conductor</td>
+          <td>
+            this checkout; <code>bin/git</code> is first on its <code>PATH</code>, so Sandcastle's
+            git on the host goes through it too
+          </td>
+          <td class="src">src/main.ts:27-30 · bin/git · ADR 0005</td>
+        </tr>
+        <tr>
+          <td><code>webapp.json</code></td>
+          <td><code>projects/&lt;project&gt;.json</code>, one per project</td>
+          <td class="src">README.md:256,364 · projects/example.json</td>
+        </tr>
+        <tr>
+          <td>Conductor panel, <code>panel-reads.ts</code></td>
+          <td>the Orca plugin, which only reads, and the one core module it loads</td>
+          <td class="src">orca-plugin/ · src/panel-reads.ts · ADR 0011</td>
+        </tr>
+        <tr>
+          <td>&lt;clonePath&gt;</td>
+          <td>the clone used only by the Conductor, holding its <code>.sandcastle/</code></td>
+          <td class="src">src/host-files.ts:28 · README.md:256 · ADR 0006</td>
+        </tr>
+        <tr>
+          <td><code>.env</code>, <code>.git/hooks</code></td>
+          <td>
+            <code>&lt;clonePath&gt;/.sandcastle/.env</code>, the Claude token;
+            <code>&lt;clonePath&gt;/.git/hooks</code>, which a person installs
+          </td>
+          <td class="src">src/host-files.ts:36 · src/site-copies.ts:106 · ADR 0004</td>
+        </tr>
+        <tr>
+          <td>journal · locks</td>
+          <td>
+            <code>.sandcastle/journal</code>, <code>.sandcastle/locks</code>,
+            <code>.sandcastle/logs</code>
+          </td>
+          <td class="src">src/host-files.ts:29-34 · ADR 0001</td>
+        </tr>
+        <tr>
+          <td><code>sandbox-runs/</code></td>
+          <td><code>.sandcastle/sandbox-runs</code></td>
+          <td class="src">src/host-files.ts:32 · src/sandbox-runs.ts · ADR 0010</td>
+        </tr>
+        <tr>
+          <td>pnpm store, store copies</td>
+          <td><code>.sandcastle/pnpm/store</code> and its copies beside it</td>
+          <td class="src">
+            src/sandcastle-runner.ts:324-325 · src/pnpm-store.ts:237,245 · ADR 0003
+          </td>
+        </tr>
+        <tr>
+          <td>walk results</td>
+          <td><code>.sandcastle/walks/&lt;ticket&gt;</code>, kept until the ticket closes</td>
+          <td class="src">src/host-files.ts:61 · ADR 0008</td>
+        </tr>
+        <tr>
+          <td>site copies</td>
+          <td>
+            <code>.sandcastle/reviews</code>, <code>.sandcastle/walk-copies</code>,
+            <code>.sandcastle/pnpm/copies</code>
+          </td>
+          <td class="src">src/host-files.ts:63,65 · src/site-roles.ts:159 · src/site-copies.ts</td>
+        </tr>
+        <tr>
+          <td>agent's clone</td>
+          <td>
+            <code>.sandcastle/runs/&lt;ticket&gt;/clone</code>, or <code>exposed</code> while its
+            sandbox runs
+          </td>
+          <td class="src">src/host-files.ts:49-56 · src/run-clones.ts · ADR 0006</td>
+        </tr>
+        <tr>
+          <td>trusted clone</td>
+          <td><code>.sandcastle/trusted</code></td>
+          <td class="src">src/host-files.ts:38 · src/trusted-clone.ts · ADR 0005</td>
+        </tr>
+        <tr>
+          <td>the six sandboxes</td>
+          <td>
+            Sandcastle's <code>createSandbox()</code> with <code>seatbelt()</code> and the
+            <code>head</code> strategy, on the clone's own checkout
+          </td>
+          <td class="src">
+            src/run-site.ts:157 · src/site-sandbox.ts:53 · src/site-roles.ts:172 · ADR 0006 · ADR
+            0007
+          </td>
+        </tr>
+        <tr>
+          <td>walk child</td>
+          <td>a process the host starts under a profile of the Conductor's own</td>
+          <td class="src">src/walk-sites.ts:154,198 · ADR 0008</td>
+        </tr>
+        <tr>
+          <td>Docker</td>
+          <td>the host's Docker; the sandbox has none of its own</td>
+          <td class="src">src/services.ts · src/main.ts:45-47 · README.md:131,267</td>
+        </tr>
+        <tr>
+          <td>GitHub Issues, origin</td>
+          <td>the tracker, and the repository the base comes from and the pushes go to</td>
+          <td class="src">src/trackers/github.ts · src/trusted-clone.ts · ADR 0002</td>
+        </tr>
+        <tr>
+          <td>Anthropic API</td>
+          <td>where Claude Code sends each session, with the OAuth token</td>
+          <td class="src">src/sandcastle-runner.ts:413,471 · README.md:242 · ADR 0009</td>
+        </tr>
+      </table>
+
+      <div class="foot">
+        <span>source: docs/diagrams/topology.src.html · build: python3 docs/diagrams/build.py</span>
+        <span>icons: svgl / Lucide · brand logos are their owners' trademarks</span>
+      </div>
+    </div>
+  </body>
+</html>

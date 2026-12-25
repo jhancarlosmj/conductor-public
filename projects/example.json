@@ -1,0 +1,73 @@
+{
+  "name": "example",
+  "tracker": {
+    "kind": "github",
+    "repo": "owner/name"
+  },
+  "clonePath": "/absolute/path/to/a/dedicated/clone",
+  "baseBranch": "develop",
+  "branchPrefix": "agent/",
+  "readyLabel": "ready-for-agent",
+  "maxParallelTickets": 2,
+  "actionsMinutes": { "budget": 2000, "reserve": 100 },
+  "pinnedIssue": 1,
+  "trustedAuthors": ["your-login"],
+  "notify": "your-login",
+  "githubApp": {
+    "appId": 123456,
+    "privateKeyPath": "/absolute/path/to/home/.conductor/github-app.pem"
+  },
+  "policyPath": ".conductor/policy.json",
+  "gitHooksInstall": ["node", "tooling/git-hooks/install.ts"],
+  "ignoredFiles": ["prototype"],
+  "ignoredFilesFrom": "/absolute/path/to/a/checkout/that/holds/them",
+  "agent": {
+    "model": "claude-opus-5-5",
+    "effort": "high"
+  },
+  "wiki": {
+    "clonePath": "/absolute/path/to/a/dedicated/wiki/clone",
+    "branch": "main",
+    "paths": ["project-name/**"],
+    "commitScope": "project"
+  },
+  "screenWalk": {
+    "file": "tooling/walks/{ticket}.ts",
+    "install": ["pnpm", "install", "--frozen-lockfile"],
+    "start": [
+      "node",
+      "{harness}/tooling/walk/stack.ts",
+      "start",
+      "--checkout",
+      "{checkout}",
+      "--port",
+      "{port}"
+    ],
+    "walk": [
+      "node",
+      "tooling/walk/walk.ts",
+      "{walk}",
+      "--origin",
+      "{origin}",
+      "--out",
+      "{results}",
+      "--from-child",
+      "{fromChild}",
+      "--to-child",
+      "{toChild}"
+    ],
+    "child": ["node", "tooling/walk/child.ts", "{walk}"],
+    "stop": ["node", "{harness}/tooling/walk/stack.ts", "stop", "--checkout", "{checkout}"],
+    "timeoutMinutes": 30
+  },
+  "services": [
+    {
+      "name": "postgres",
+      "image": "postgres:18.6-alpine@sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5",
+      "port": 5432,
+      "environment": { "POSTGRES_PASSWORD": "postgres" },
+      "ready": ["pg_isready", "--host", "127.0.0.1", "--username", "postgres"],
+      "urls": { "TEST_POSTGRES_URL": "postgres://postgres:postgres@127.0.0.1:{port}/postgres" }
+    }
+  ]
+}

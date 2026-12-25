@@ -1,0 +1,133 @@
+#!/bin/sh
+# git for the Conductor's host process, first on its PATH (main.ts), and so
+# for Sandcastle's git commands too (src/host-git.ts, ADR 0005, ADR 0006).
+# - First, the repository's git dir is found the way git finds it, without
+#   running git, and walked without opening anything: one that holds anything
+#   but plain files and folders (a link git would write through, a FIFO git
+#   would wait on forever, a socket, a device), or a list of other
+#   repositories to read objects from, refuses the command, as do the git
+#   dirs of submodules in a clone the Conductor made under .sandcastle.
+# - Then the command goes to git itself. A link in .git/worktrees, which git
+#   worktree prune and remove would follow, is refused by the walk, and no
+#   sandbox mounts a git dir the host prunes in to put one back in between
+#   (ADR 0006).
+here=$(cd "$(dirname "$0")" && pwd -P)
+real=${CONDUCTOR_REAL_GIT:-}
+if [ -z "$real" ]; then
+  # The next git on PATH after this one.
+  old_ifs=$IFS
+  IFS=:
+  for dir in $PATH; do
+    [ -n "$dir" ] || continue
+    [ "$(cd "$dir" 2>/dev/null && pwd -P)" = "$here" ] && continue
+    if [ -x "$dir/git" ] && [ ! -d "$dir/git" ]; then
+      real=$dir/git
+      break
+    fi
+  done
+  IFS=$old_ifs
+fi
+[ -n "$real" ] || { echo 'fatal: no git found after the Conductor'\''s' >&2; exit 127; }
+
+refuse() {
+  echo "fatal: $1 is not a plain file or folder, or lists other repositories to read objects from, or names another git dir as this one's, or holds submodules in a clone the Conductor made; only an agent could have left it there, so no git command runs in that clone (ADR 0005)" >&2
+  exit 128
+}
+
+# The command after git's own options, and where they say the repository is.
+skip=
+from_file=
+command=
+start=$PWD
+git_dir=${GIT_DIR:-}
+for arg; do
+  if [ -n "$skip" ]; then
+    case $skip in
+      -C) case $arg in /*) start=$arg ;; *) start=$start/$arg ;; esac ;;
+      --git-dir) git_dir=$arg ;;
+    esac
+    skip=
+    continue
+  fi
+  if [ -z "$command" ]; then
+    case $arg in
+      -C | -c | --git-dir | --work-tree | --namespace | --config-env) skip=$arg ;;
+      --git-dir=*) git_dir=${arg#--git-dir=} ;;
+      -*) ;;
+      *) command=$arg ;;
+    esac
+  else
+    break
+  fi
+done
+
+# The git dir, as git finds it: given, or a .git folder or file in the start
+# folder or the first folder above it that has one.
+if [ -n "$git_dir" ]; then
+  case $git_dir in /*) ;; *) git_dir=$start/$git_dir ;; esac
+else
+  dir=$start
+  while :; do
+    if [ -L "$dir/.git" ]; then
+      refuse "$dir/.git"
+    elif [ -d "$dir/.git" ]; then
+      git_dir=$dir/.git
+      break
+    elif [ -f "$dir/.git" ]; then
+      from_file=1
+      found=$(sed -n 's/^gitdir: *//p' "$dir/.git")
+      case $found in /*) git_dir=$found ;; *) git_dir=$dir/$found ;; esac
+      break
+    elif [ -e "$dir/.git" ]; then
+      refuse "$dir/.git"
+    fi
+    [ "$dir" = / ] || [ -z "$dir" ] && break
+    dir=$(dirname "$dir")
+  done
+fi
+
+# A worktree's own git dir names the git dir all its worktrees share. git
+# makes that file only in an entry of .git/worktrees, which a worktree's .git
+# file names; Sandcastle writes one in a clone's own git dir naming itself, to
+# mount it read-only. Any other in a clone's own git dir would make git read
+# another repository, or the clone above, as this one (ADR 0006).
+if [ -n "$git_dir" ] && { [ -e "$git_dir/commondir" ] || [ -L "$git_dir/commondir" ]; }; then
+  [ -L "$git_dir/commondir" ] || [ ! -f "$git_dir/commondir" ] && refuse "$git_dir/commondir"
+  case ${from_file:-}:$(basename "$(dirname "$git_dir")") in
+    1:* | *:worktrees) ;;
+    *)
+      case $(cat "$git_dir/commondir") in
+        . | ./) ;;
+        *) refuse "$git_dir/commondir" ;;
+      esac
+      ;;
+  esac
+  common=$(cat "$git_dir/commondir")
+  case $common in /*) git_dir=$common ;; *) git_dir=$git_dir/$common ;; esac
+fi
+
+if [ -n "$git_dir" ] && [ -e "$git_dir" ]; then
+  [ -L "$git_dir" ] && refuse "$git_dir"
+  git_dir=$(cd "$git_dir" 2>/dev/null && pwd -P || printf '%s' "$git_dir")
+  # hooks is a person's, which no sandbox may write (ADR 0004), and may hold links.
+  odd=$(find "$git_dir" -path "$git_dir/hooks" -prune -o ! -type f ! -type d -print 2>/dev/null | head -n 1)
+  [ -n "$odd" ] && refuse "$odd"
+  for list in "$git_dir/objects/info/alternates" "$git_dir/objects/info/http-alternates"; do
+    if [ -e "$list" ] || [ -L "$list" ]; then refuse "$list"; fi
+  done
+  # A clone the Conductor made, under a .sandcastle folder, has no submodule:
+  # git dirs of submodules there are an agent's, and a command that went into
+  # one would run its git, and its hooks, on the host.
+  case $git_dir in
+    */.sandcastle/*) if [ -e "$git_dir/modules" ]; then refuse "$git_dir/modules"; fi ;;
+  esac
+fi
+
+# git gc and git maintenance run a worktree prune of their own, from git's own
+# folder, never through this one.
+if [ "$command" = gc ] || [ "$command" = maintenance ]; then
+  echo "fatal: git $command never runs on the host, since its worktree prune follows links: use repack and prune (ADR 0005)" >&2
+  exit 128
+fi
+
+exec "$real" "$@"

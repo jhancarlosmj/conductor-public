@@ -1,0 +1,74 @@
+{
+  "manifestVersion": 2,
+  "id": "conductor-flow",
+  "name": "Conductor",
+  "version": "0.1.0",
+  "description": "Muestra dónde está cada ticket de un proyecto del Conductor: el tablero por estado, el registro del Conductor de cada ticket, los agentes en marcha, el freno y el último tick. Solo lee, salvo la respuesta de una persona en un ticket, la devolución al agente de uno en needs-decision, la etiqueta de triaje que una persona elige para una issue que espera triaje y el proyecto que se elige en su cabecera, que guarda en sus ajustes.",
+  "engines": {
+    "orca": ">=1.4.247"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "conductor-flow",
+        "title": "Conductor",
+        "icon": "blocks",
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ],
+    "settings": [
+      {
+        "key": "projectConfig",
+        "title": "Configuración del proyecto",
+        "description": "Ruta absoluta del JSON del proyecto, como /Users/yo/.conductor/projects/webapp.json. El selector de la cabecera del panel la escribe al elegir un proyecto.",
+        "type": "string",
+        "default": "",
+        "placeholder": "/Users/yo/.conductor/projects/<proyecto>.json"
+      },
+      {
+        "key": "conductorPath",
+        "title": "Checkout del Conductor",
+        "description": "La carpeta cuyo src/ usa el panel para leer el registro del Conductor: un checkout, o la que dice conductor panel install. Vacío: aquella en la que viene el complemento.",
+        "type": "string",
+        "default": ""
+      },
+      {
+        "key": "tickLog",
+        "title": "Registro de ticks",
+        "description": "El fichero donde launchd escribe la salida de cada tick. Vacío: ~/Library/Logs/conductor/<proyecto>.log.",
+        "type": "string",
+        "default": ""
+      },
+      {
+        "key": "hostDir",
+        "title": "Carpeta de la máquina",
+        "description": "La carpeta con el host.json y los locks que comparten todos los proyectos de la máquina, de donde el panel lee los huecos de la máquina, y con projects/, cuyos JSON ofrece el selector de proyecto. Vacío: ~/.conductor.",
+        "type": "string",
+        "default": ""
+      },
+      {
+        "key": "launchdLabel",
+        "title": "Job de launchd",
+        "description": "La etiqueta del job de launchd que lanza los ticks, como com.yo.conductor.webapp. El panel solo la lee con launchctl print, para avisar si el job no está cargado. Vacío: no pregunta a launchd.",
+        "type": "string",
+        "default": ""
+      },
+      {
+        "key": "ghPath",
+        "title": "Ejecutable de gh",
+        "description": "La CLI de GitHub con la que el panel lee el tracker. Vacío: la de Homebrew, o la del PATH.",
+        "type": "string",
+        "default": ""
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "settings:own"
+    }
+  ]
+}
