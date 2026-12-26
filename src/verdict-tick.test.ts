@@ -24,6 +24,7 @@ import { trustedCloneDir } from './host-files.ts';
 import { trustedClone } from './trusted-clone.ts';
 import { hooksInstallCommand } from './pnpm-store.ts';
 import type { CheckState } from './tracker.ts';
+import { execGh, GitHubTracker } from './trackers/github.ts';
 import { MemoryTracker } from './trackers/memory.ts';
 import { MemoryLocks } from './lock.ts';
 import { codeBlock } from './moves.ts';
@@ -182,17 +183,17 @@ beforeEach(async () => {
 describe('the verdict on a ticket in agent:review', () => {
   it('with GO, pushes the exact sha, opens a PR citing the verdict and merges it with that sha', async () => {
     await run();
-    const sha = await tipOf('agent/5-anadir-el-saludo');
+    const sha = await tipOf('agent/5');
 
     expect(await run()).toEqual({ moved: [] });
     expect(await run()).toEqual({ moved: [{ ticket: 5, state: 'agent:done' }] });
 
     expect(runner.reviews).toEqual([expect.objectContaining({ ticket: 5, sha })]);
-    expect(await git.pushes()).toEqual([{ ref: 'refs/heads/agent/5-anadir-el-saludo', sha }]);
+    expect(await git.pushes()).toEqual([{ ref: 'refs/heads/agent/5', sha }]);
     const [pr] = tracker.pullRequests;
     expect(pr).toMatchObject({
       ticket: 5,
-      branch: 'agent/5-anadir-el-saludo',
+      branch: 'agent/5',
       base: 'develop',
       mergedSha: sha,
     });
@@ -210,7 +211,7 @@ describe('the verdict on a ticket in agent:review', () => {
 });
 
 describe('the pull request checks', () => {
-  const BRANCH = 'agent/5-anadir-el-saludo';
+  const BRANCH = 'agent/5';
   /** The agent's sha, with its GO given and its pull request open: the checks are awaited. */
   const awaitingChecks = async () => {
     await run();
@@ -531,6 +532,39 @@ describe('the pull request checks', () => {
     expect(await git.originTip(git.base)).not.toBe(sha);
   });
 
+  it.each(['check-runs', 'status'])(
+    'names the route GitHub refused with a 403 in the comment: %s (#81)',
+    async (refused) => {
+      const { sha } = await awaitingChecks();
+      const bin = await mkdtemp(join(tmpdir(), 'conductor-gh-'));
+      try {
+        // As gh does: the refusal on its standard error, with no word of the route.
+        const gh = join(bin, 'gh');
+        await writeFile(
+          gh,
+          `#!/bin/sh
+case "$*" in
+  'pr view '*) echo '${sha}' ;;
+  *'/${refused}?'*) echo 'gh: Resource not accessible by integration (HTTP 403)' >&2; exit 1 ;;
+  *) echo '[{"check_runs":[],"statuses":[]}]' ;;
+esac
+`,
+          { mode: 0o755 },
+        );
+        const github = new GitHubTracker('owner/demo', { gh: execGh(gh) });
+        tracker.checks = (pullRequest, commit) => github.checks(pullRequest, commit);
+
+        expect(await run()).toEqual({ moved: [{ ticket: 5, state: 'needs-decision' }] });
+      } finally {
+        await rm(bin, { recursive: true, force: true });
+      }
+
+      const comment = conductorComments(5).at(-1);
+      expect(comment).toContain(`repos/owner/demo/commits/${sha}/${refused}`);
+      expect(comment).toContain('Resource not accessible by integration (HTTP 403)');
+    },
+  );
+
   it('describes only the first failed checks in full, and counts the rest', async () => {
     const { sha, pullRequest } = await awaitingChecks();
     for (let job = 1; job <= 30; job++) {
@@ -637,14 +671,14 @@ describe('a failed verdict', () => {
   it("with STOP, resumes the agent's session with the reasons and takes the ticket back to review", async () => {
     runner.onReview = stop;
     await run();
-    const first = await tipOf('agent/5-anadir-el-saludo');
+    const first = await tipOf('agent/5');
 
     expect(await run()).toEqual({ moved: [{ ticket: 5, state: 'agent:review' }] });
 
     expect(runner.resumes).toEqual([
       expect.objectContaining({
         ticket: 5,
-        branch: 'agent/5-anadir-el-saludo',
+        branch: 'agent/5',
         sessionId: 'session-1',
       }),
     ]);
@@ -655,11 +689,11 @@ describe('a failed verdict', () => {
     expect(conductorComments(5)[3]).toContain('**STOP**');
     expect(conductorComments(5)[3]).toContain('Fallo 1 de 3');
     expect(tracker.pullRequests).toEqual([]);
-    expect(await git.originTip('agent/5-anadir-el-saludo')).toBeNull();
+    expect(await git.originTip('agent/5')).toBeNull();
 
     // The next verdict is on the commit the resumed agent made.
     runner.onReview = go;
-    const second = await tipOf('agent/5-anadir-el-saludo');
+    const second = await tipOf('agent/5');
     expect(await run()).toEqual({ moved: [] });
     expect(await run()).toEqual({ moved: [{ ticket: 5, state: 'agent:done' }] });
     expect(second).not.toBe(first);
@@ -766,11 +800,11 @@ describe('a failed verdict', () => {
       { message: 'Add hello\n\nCo-Authored-By: Claude <noreply@anthropic.com>' },
     );
     await run();
-    const credited = await tipOf('agent/5-anadir-el-saludo');
+    const credited = await tipOf('agent/5');
 
     expect(await run()).toEqual({ moved: [{ ticket: 5, state: 'agent:review' }] });
 
-    expect(await git.originTip('agent/5-anadir-el-saludo')).toBeNull();
+    expect(await git.originTip('agent/5')).toBeNull();
     expect(tracker.pullRequests).toEqual([]);
     expect(conductorComments(5)[3]).toContain('atribución a una herramienta');
     expect(runner.resumes[0]?.prompt).toContain(`${credited}: noreply@anthropic.com`);
@@ -784,7 +818,7 @@ describe('a failed verdict', () => {
     await run();
 
     expect(await run()).toEqual({ moved: [{ ticket: 5, state: 'agent:review' }] });
-    expect(await git.originTip('agent/5-anadir-el-saludo')).toBeNull();
+    expect(await git.originTip('agent/5')).toBeNull();
     expect(runner.resumes[0]?.prompt).toContain('author Claude <noreply@anthropic.com>');
   });
 
@@ -797,7 +831,7 @@ describe('a failed verdict', () => {
   it('with a credited commit and the brake on as the failure is recorded, pushes nothing once lifted', async () => {
     runner.onRun = credits();
     await run();
-    const credited = await tipOf('agent/5-anadir-el-saludo');
+    const credited = await tipOf('agent/5');
     runner.onReview = (review) => {
       tracker.issue(PINNED).labels = [PAUSE_LABEL];
       return go(review);
@@ -818,7 +852,7 @@ describe('a failed verdict', () => {
   it('with a credited commit and the ticket moved during the verdict, pushes nothing once a person hands it back', async () => {
     runner.onRun = credits();
     await run();
-    const credited = await tipOf('agent/5-anadir-el-saludo');
+    const credited = await tipOf('agent/5');
     const inReview = [...tracker.issue(5).labels];
     runner.onReview = (review) => {
       tracker.issue(5).labels = ['needs-decision'];
@@ -907,7 +941,7 @@ describe('acceptance criteria that changed since the attempt', () => {
 
 describe('the ignored files (jhancarlosmj/conductor#4)', () => {
   const PROTOTYPE = '<h1>confidential prototype</h1>';
-  const BRANCH = 'agent/5-anadir-el-saludo';
+  const BRANCH = 'agent/5';
   const withIgnored = () => {
     config = { ...config, ignoredFiles: ['prototype'], ignoredFilesFrom: '/nowhere' };
   };
@@ -1055,7 +1089,7 @@ describe('the policy', () => {
       expect(conductorComments(5).at(-1)).toContain(`\`${path}\``);
       expect(runner.reviews).toEqual([]);
       expect(runner.screenWalks).toEqual([]);
-      expect(await git.originTip('agent/5-anadir-el-saludo')).toBeNull();
+      expect(await git.originTip('agent/5')).toBeNull();
     },
   );
 
@@ -1084,14 +1118,14 @@ describe('the policy', () => {
     expect(conductorComments(5).at(-1)).toContain('`.github/workflows/ci.yml`');
     expect(runner.reviews.map((review) => review.name)).toEqual(['release-reviewer']);
     expect(runner.resumes).toEqual([]);
-    expect(await git.originTip('agent/5-anadir-el-saludo')).toBeNull();
+    expect(await git.originTip('agent/5')).toBeNull();
     expect(tracker.pullRequests).toEqual([]);
   });
 
   it('says in the comment how a person puts a protected change on GitHub to review it (jhancarlosmj/conductor#31)', async () => {
     runner.onRun = agentCommits({ '.github/workflows/ci.yml': 'on: push\n' });
     await run();
-    const sha = (await tipOf('agent/5-anadir-el-saludo')) ?? '';
+    const sha = (await tipOf('agent/5')) ?? '';
     const base = await git.originTip(git.base);
 
     await run();
@@ -1100,10 +1134,10 @@ describe('the policy', () => {
     const comment = conductorComments(5).at(-1) ?? '';
     expect(comment).toContain(`GIT_NO_REPLACE_OBJECTS=1 git -C ${trusted} diff ${base}...${sha}`);
     expect(comment).toContain(
-      `GIT_NO_REPLACE_OBJECTS=1 git -C ${trusted} push origin ${sha}:refs/heads/agent/5-anadir-el-saludo`,
+      `GIT_NO_REPLACE_OBJECTS=1 git -C ${trusted} push origin ${sha}:refs/heads/agent/5`,
     );
     // Nothing reaches origin until a person runs it.
-    expect(await git.originTip('agent/5-anadir-el-saludo')).toBeNull();
+    expect(await git.originTip('agent/5')).toBeNull();
     expect(tracker.pullRequests).toEqual([]);
   });
 
@@ -1112,7 +1146,7 @@ describe('the policy', () => {
     const heldForAPerson = async () => {
       runner.onRun = agentCommits({ '.github/workflows/ci.yml': 'on: push\n' });
       await run();
-      const sha = (await tipOf('agent/5-anadir-el-saludo')) ?? '';
+      const sha = (await tipOf('agent/5')) ?? '';
       expect(await run()).toEqual({ moved: [{ ticket: 5, state: 'needs-decision' }] });
       return sha;
     };
@@ -1336,7 +1370,7 @@ describe('the policy', () => {
   it('gives the reviewer its prompt without front matter, the ticket as data and the sha', async () => {
     tracker.issue(5).body = 'Escribe HELLO.md.';
     await run();
-    const sha = await tipOf('agent/5-anadir-el-saludo');
+    const sha = await tipOf('agent/5');
 
     await run();
 
@@ -1360,14 +1394,14 @@ describe('the policy', () => {
 describe('the merge', () => {
   it('does not merge when the branch moved during the verdict', async () => {
     runner.onReview = async (review) => {
-      await (await own()).commitOnBranch('agent/5-anadir-el-saludo', { 'late.txt': 'late\n' });
+      await (await own()).commitOnBranch('agent/5', { 'late.txt': 'late\n' });
       return go(review);
     };
     await run();
 
     expect(await run()).toEqual({ moved: [{ ticket: 5, state: 'needs-decision' }] });
     expect(conductorComments(5).at(-1)).toContain('cambió durante el veredicto');
-    expect(await git.originTip('agent/5-anadir-el-saludo')).toBeNull();
+    expect(await git.originTip('agent/5')).toBeNull();
     expect(tracker.pullRequests).toEqual([]);
   });
 
@@ -1392,7 +1426,7 @@ describe('the merge', () => {
 
   it('does not review a branch moved away from the commit the agent reported', async () => {
     await run();
-    await (await own()).commitOnBranch('agent/5-anadir-el-saludo', { 'other.txt': 'other\n' });
+    await (await own()).commitOnBranch('agent/5', { 'other.txt': 'other\n' });
 
     expect(await run()).toEqual({ moved: [{ ticket: 5, state: 'needs-decision' }] });
     expect(runner.reviews).toEqual([]);
@@ -1400,7 +1434,7 @@ describe('the merge', () => {
 
   it('merges by pushing the exact sha of the GO to origin/<base>', async () => {
     await run();
-    const sha = await tipOf('agent/5-anadir-el-saludo');
+    const sha = await tipOf('agent/5');
 
     expect(await run()).toEqual({ moved: [] });
     expect(await run()).toEqual({ moved: [{ ticket: 5, state: 'agent:done' }] });
@@ -1411,7 +1445,7 @@ describe('the merge', () => {
   it('waits for a person when the pull request does not show as merged, and closes once handed back', async () => {
     tracker.refuseMerge = 'pull request #6 does not show as merged: it is OPEN';
     await run();
-    const sha = await tipOf('agent/5-anadir-el-saludo');
+    const sha = await tipOf('agent/5');
 
     expect(await run()).toEqual({ moved: [] });
     expect(await run()).toEqual({ moved: [{ ticket: 5, state: 'needs-decision' }] });
@@ -1427,7 +1461,7 @@ describe('the merge', () => {
 
   it('records the merge of a tick that died after its push to the base, without a second review', async () => {
     await run();
-    const sha = await tipOf('agent/5-anadir-el-saludo');
+    const sha = await tipOf('agent/5');
     expect(await run()).toEqual({ moved: [] });
     const record = journal.record.bind(journal);
     journal.record = (ticket, event) =>
@@ -1490,7 +1524,7 @@ describe('the merge', () => {
 });
 
 describe('a base advance', () => {
-  const BRANCH = 'agent/5-anadir-el-saludo';
+  const BRANCH = 'agent/5';
   const fetched = () => git.git('rev-parse', `origin/${git.base}`);
 
   it('at the start of the review, runs no reviewer and resumes the agent to rebase onto the new base', async () => {
@@ -1931,7 +1965,7 @@ describe('the path reviewers', () => {
   it('runs only the reviewers whose paths the change touches, one after another, before release-reviewer', async () => {
     runner.onRun = touching('src/db/schema.sql', 'src/hello.ts');
     await run();
-    const sha = await tipOf('agent/5-anadir-el-saludo');
+    const sha = await tipOf('agent/5');
 
     expect(await run()).toEqual({ moved: [] });
 
@@ -1971,7 +2005,7 @@ describe('the path reviewers', () => {
   it("hands release-reviewer the reports the Conductor received, never a file in the agent's tree", async () => {
     runner.onRun = touching('src/db/schema.sql', 'web/app.ts', 'path-reports.json');
     await run();
-    const sha = await tipOf('agent/5-anadir-el-saludo');
+    const sha = await tipOf('agent/5');
 
     await run();
 
@@ -2064,7 +2098,7 @@ describe('the path reviewers', () => {
       ui: defects('El botón no tiene etiqueta.', 'Falta el estado vacío.'),
     });
     await run();
-    const first = await tipOf('agent/5-anadir-el-saludo');
+    const first = await tipOf('agent/5');
 
     expect(await run()).toEqual({ moved: [{ ticket: 5, state: 'agent:review' }] });
 
@@ -2088,7 +2122,7 @@ describe('the path reviewers', () => {
 
     // On the new sha every reviewer that applies runs again.
     runner.onReview = reviewing();
-    const second = await tipOf('agent/5-anadir-el-saludo');
+    const second = await tipOf('agent/5');
     expect(await run()).toEqual({ moved: [] });
     expect(runner.reviews.slice(2).map((r) => [r.name, r.sha])).toEqual([
       ['database', second],
@@ -2315,7 +2349,7 @@ describe('the walk of the screens', () => {
   it("walks the commit's walk file with the base's sha before any reviewer, and gives release-reviewer the result", async () => {
     runner.onRun = agentCommits({ ...WALK, 'src/hello.ts': 'export const hello = 1;\n' });
     await run();
-    const sha = await tipOf('agent/5-anadir-el-saludo');
+    const sha = await tipOf('agent/5');
     const base = await git.git('rev-parse', `origin/${git.base}`);
 
     expect(await run()).toEqual({ moved: [] });
@@ -2835,7 +2869,7 @@ describe("the repository's copy of the walk's block (jhancarlosmj/conductor#41)"
 });
 
 describe('a change to a protected path (jhancarlosmj/conductor#60)', () => {
-  const BRANCH = 'agent/5-anadir-el-saludo';
+  const BRANCH = 'agent/5';
   const CI_POLICY = {
     ...POLICY,
     pathReviewers: [

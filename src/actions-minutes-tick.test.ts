@@ -24,7 +24,7 @@ const POLICY = {
 };
 const REVIEWER = '---\nname: release-reviewer\n---\nYou are the release reviewer.';
 const PINNED = 99;
-const BRANCH = 'agent/5-anadir-el-saludo';
+const BRANCH = 'agent/5';
 
 let git: GitFixture;
 let tracker: MemoryTracker;

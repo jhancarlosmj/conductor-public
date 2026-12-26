@@ -87,6 +87,7 @@ describe('the GitHub App wizard (#62)', () => {
     expect(result.stdout).toContain('Issues: Read and write');
     expect(result.stdout).toContain('Pull requests: Read and write');
     expect(result.stdout).toMatch(/Actions: Read-only\s+Checks: Read-only/);
+    expect(result.stdout).toContain('Commit statuses: Read-only');
     expect(result.stdout).toContain('Metadata: Read-only');
     expect(result.stdout).toContain('Workflows: deja No access');
     expect(await at.called()).toEqual([

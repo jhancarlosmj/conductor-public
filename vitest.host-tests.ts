@@ -8,6 +8,7 @@ export const HOST_TESTS = [
   'src/app-push.test.ts',
   'src/dry-run-matches-tick.test.ts',
   'src/dry-run.test.ts',
+  'src/folder-copies-runs.test.ts',
   'src/host-git.test.ts',
   'src/host-slots.test.ts',
   'src/ignored-files.test.ts',

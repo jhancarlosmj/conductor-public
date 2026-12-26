@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { chmod, lstat, mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
+import { chmod, lstat, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -218,7 +218,22 @@ describe('ProjectStore.copy', () => {
     error.mockRestore();
   });
 
+  it('leaves nothing in runs/ when the copy of the store fails, and gives the caller the error (#84)', async () => {
+    const dir = await root();
+    // A fill that takes the store away, so its clonefile(2) copy fails.
+    const fill: FillStore = async ({ path }) => {
+      await rm(path, { recursive: true, force: true });
+      return true;
+    };
+    const store = new ProjectStore(dir, new MemoryLocks(), fill);
+
+    await expect(store.copy(BASE_1)).rejects.toThrow();
+
+    expect(await readdir(join(dir, 'runs'))).toEqual([]);
+  });
+
   it("fills and copies the store under the store's lock, so no copy catches a fill midway", async () => {
+    const dir = await root();
     const events: string[] = [];
     const inner = new MemoryLocks();
     const locks: Locks = {
@@ -229,7 +244,8 @@ describe('ProjectStore.copy', () => {
           try {
             return await use();
           } finally {
-            events.push(`free ${name}`);
+            const runs = await readdir(join(dir, 'runs')).catch(() => []);
+            events.push(`free ${name} with ${runs.length} in runs/`);
           }
         }),
     };
@@ -237,12 +253,13 @@ describe('ProjectStore.copy', () => {
       events.push('fill');
       return recordingFill()(store, base);
     };
-    const dir = await root();
     const store = new ProjectStore(dir, locks, fill);
 
-    await store.copy(BASE_1);
+    const copy = await store.copy(BASE_1);
 
-    expect(events).toEqual([`hold ${STORE_LOCK}`, 'fill', `free ${STORE_LOCK}`]);
+    // The copy and its owner file are both in place before the lock goes.
+    expect(events).toEqual([`hold ${STORE_LOCK}`, 'fill', `free ${STORE_LOCK} with 2 in runs/`]);
+    expect(await packageIn(copy.path)).toBe(`fetched from ${BASE_1}\n`);
     expect(await readdir(join(dir, 'runs'))).toHaveLength(2);
   });
 });

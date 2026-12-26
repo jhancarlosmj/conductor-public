@@ -24,12 +24,6 @@ import type { RunSite } from './run-site.ts';
 import type { HooksCheckSiteRequest, StoreFillSiteRequest } from './site-roles.ts';
 import type { TrustedClone } from './trusted-clone.ts';
 
-/** The variable pnpm reads its store's folder from. */
-export const STORE_VARIABLE = 'PNPM_CONFIG_STORE_DIR';
-
-/** The variable pnpm 12 puts its lock folder under, in place of /tmp. */
-export const LOCKS_VARIABLE = 'XDG_RUNTIME_DIR';
-
 /** The lock held while the store is filled or copied, so no copy catches a fill midway. */
 export const STORE_LOCK = 'pnpm-store';
 
@@ -280,14 +274,14 @@ export class ProjectStore implements StoreCopies {
       return Promise.reject(new Error(`no store copy at ${JSON.stringify(base)}: not a sha`));
     return this.locks.hold(STORE_LOCK, async () => {
       await mkdir(this.store, { recursive: true });
-      await this.copies.removeDeadCopies();
       await this.fillFrom(base);
-      const { folder, remove } = await this.copies.make();
-      const path = join(folder, 'store');
-      const locks = join(folder, 'locks');
-      await cloneFolder(this.store, path);
-      await mkdir(locks, { mode: 0o700 });
-      return { path, locks, remove };
+      return this.copies.copy(async (folder) => {
+        const path = join(folder, 'store');
+        const locks = join(folder, 'locks');
+        await cloneFolder(this.store, path);
+        await mkdir(locks, { mode: 0o700 });
+        return { path, locks };
+      });
     });
   }
 

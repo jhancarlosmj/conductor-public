@@ -124,7 +124,7 @@ test('each card carries its branch, time in state, blockers, question and pull r
   const shown = await board();
   const card = (number: number) =>
     shown.columns.flatMap((column) => column.cards).find((card) => card.number === number);
-  assert.equal(card(10)?.branch, 'agent/10-un-ticket-listo');
+  assert.equal(card(10)?.branch, 'agent/10');
   assert.equal(card(10)?.since, Date.parse(DEMO_TICKETS.ready.since));
   assert.deepEqual(card(11)?.blockedBy, [9]);
   assert.equal(card(10)?.recordProblem, null);
@@ -166,7 +166,7 @@ test('the whole board, card by card, as the demo tracker and journal give it', a
     url: `https://github.com/demo/conductor-demo/pull/${number}`,
   });
   const t = DEMO_TICKETS;
-  const conflict = card(t.conflict, 'agent/17-dos-etiquetas-de-estado-a-la-vez', {
+  const conflict = card(t.conflict, 'agent/17', {
     conflict: ['agent:review', 'needs-decision'],
   });
   assert.deepEqual(shown, {
@@ -180,8 +180,8 @@ test('the whole board, card by card, as the demo tracker and journal give it', a
       {
         id: 'ready',
         cards: [
-          card(t.ready, 'agent/10-un-ticket-listo', {}),
-          card(t.braked, 'agent/19-un-ticket-con-su-propio-freno', {
+          card(t.ready, 'agent/10', {}),
+          card(t.braked, 'agent/19', {
             braked: true,
             // The pause label is no state: its time is when the ready label came.
             since: Date.parse('2026-11-30T12:00:00Z'),
@@ -190,31 +190,28 @@ test('the whole board, card by card, as the demo tracker and journal give it', a
       },
       {
         id: 'blocked',
-        cards: [card(t.blocked, 'agent/11-un-ticket-listo-pero-bloqueado', { blockedBy: [9] })],
+        cards: [card(t.blocked, 'agent/11', { blockedBy: [9] })],
       },
-      { id: 'agent:queued', cards: [card(t.queued, 'agent/12-un-ticket-en-cola', {})] },
-      { id: 'agent:running', cards: [card(t.running, 'agent/13-un-agente-trabaja-en-este', {})] },
+      { id: 'agent:queued', cards: [card(t.queued, 'agent/12', {})] },
+      { id: 'agent:running', cards: [card(t.running, 'agent/13', {})] },
       {
         id: 'agent:review',
-        cards: [
-          card(t.review, 'agent/14-un-ticket-esperando-los-checks', { pullRequest: pull(40) }),
-          conflict,
-        ],
+        cards: [card(t.review, 'agent/14', { pullRequest: pull(40) }), conflict],
       },
       {
         id: 'needs-decision',
         cards: [
-          card(t.decision, 'agent/15-el-agente-tiene-una-pregunta', {
+          card(t.decision, 'agent/15', {
             openQuestion: true,
             failures: 2,
           }),
           conflict,
-          card(t.legacy, 'agent/18-un-registro-de-antes-del-log-de-eventos', { failures: 2 }),
+          card(t.legacy, 'agent/18', { failures: 2 }),
         ],
       },
       {
         id: 'agent:done',
-        cards: [card(t.done, 'agent/16-un-ticket-fusionado-y-cerrado', { pullRequest: pull(39) })],
+        cards: [card(t.done, 'agent/16', { pullRequest: pull(39) })],
       },
     ],
     // The issues that wait for triage, with the journal's proposal (jhancarlosmj/conductor#59).
@@ -544,9 +541,7 @@ test('the live view shows each sandbox run the host declared, the slots and the 
     { text: 'demo: #14 → agent:review', move: { ticket: 14, state: 'agent:review' } },
   ]);
   assert.equal(live.lastTick?.running, true);
-  assert.deepEqual(live.lastTick?.progress, [
-    '[#13] Started on branch agent/13-un-agente-trabaja-en-este',
-  ]);
+  assert.deepEqual(live.lastTick?.progress, ['[#13] Started on branch agent/13']);
 });
 
 test('the last tick is working while a live tick holds the lock of a ticket, whatever sandbox runs it declared', async () => {
@@ -730,7 +725,7 @@ test('the detail lists the agent’s log and one per reviewer of the latest sha 
     const { agentRunName, logsDir, RELEASE_REVIEWER, reviewBranch, reviewerRunName } = conductor;
     const { runLogFileName } = conductor;
     const ticket = DEMO_TICKETS.review.number;
-    const branch = 'agent/14-un-ticket-esperando-los-checks';
+    const branch = 'agent/14';
     const [older, latest] = ['1'.repeat(40), '2'.repeat(40)];
     const at = (time: string) => `2026-12-13T${time}.000Z`;
     const pathReview = (time: string, sha: string, reviewer: string) =>
@@ -805,7 +800,7 @@ test('the demo’s ticket in review lists its agent’s log and its release revi
 
 test('reading a log gives its latest run alone, cut to 12 KB (jhancarlosmj/conductor#37)', async () => {
   await withOwnDemo(async (own, reader) => {
-    const name = 'agent-14-un-ticket-esperando-los-checks--14.log';
+    const name = 'agent-14--14.log';
     const lines = Array.from({ length: 2_000 }, (_, index) => `line ${index}`);
     await writeFile(
       join(conductor.logsDir(own.clonePath), name),
@@ -904,7 +899,7 @@ test('a log another ticket lists is not read through this one (jhancarlosmj/cond
 
 test('a log with no line break in its last 12 KB, or written with CRLF, is still cut to one run of 12 KB (jhancarlosmj/conductor#37)', async () => {
   await withOwnDemo(async (own, reader) => {
-    const name = 'agent-14-un-ticket-esperando-los-checks--14.log';
+    const name = 'agent-14--14.log';
     const path = join(conductor.logsDir(own.clonePath), name);
     await writeFile(
       path,
@@ -957,7 +952,7 @@ test('reading a log of the detail gives its notes with it (jhancarlosmj/conducto
   await withOwnDemo(async (own, reader) => {
     const number = DEMO_TICKETS.running.number;
     // The running agent's launch, as its journal records it once the run ends.
-    const branch = conductor.branchName('agent/', number, DEMO_TICKETS.running.title);
+    const branch = conductor.branchName({ branchPrefix: 'agent/' }, DEMO_TICKETS.running);
     await new fixtures.FileStore(conductor.journalDir(own.clonePath)).write(number, [
       { type: 'attempt', at: '2026-12-13T09:05:00.000Z', kind: 'launch', branch, completed: false },
     ]);
@@ -972,7 +967,7 @@ test('reading a log of the detail gives its notes with it (jhancarlosmj/conducto
 
 test('a run with no notes of its own gives none: one before them, one whose notes stopped, notes that are a link (jhancarlosmj/conductor#38)', async () => {
   await withOwnDemo(async (own, reader) => {
-    const name = 'agent-14-un-ticket-esperando-los-checks--14.log';
+    const name = 'agent-14--14.log';
     const logs = conductor.logsDir(own.clonePath);
     const notesPath = join(logs, conductor.runNotesFileName(name));
     const [earlier, latest] = [RUN('2026-12-13T08:00:00.000Z'), RUN('2026-12-13T09:00:00.000Z')];
@@ -1012,7 +1007,7 @@ test('a run with no notes of its own gives none: one before them, one whose note
 
 test('a long run keeps its notes: past 64 KiB of them, and past the end read of both files (jhancarlosmj/conductor#38)', async () => {
   await withOwnDemo(async (own, reader) => {
-    const name = 'agent-14-un-ticket-esperando-los-checks--14.log';
+    const name = 'agent-14--14.log';
     const logs = conductor.logsDir(own.clonePath);
     const latest = RUN('2026-12-13T09:00:00.000Z');
     const read = async (log: string, notes: string) => {

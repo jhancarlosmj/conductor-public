@@ -894,6 +894,44 @@ describe('RunSites', () => {
     await site.close();
   });
 
+  it('closes the sandbox and starts nothing in it when its folder cannot be recorded (ADR 0020)', async () => {
+    const events: string[] = [];
+    const { options } = recordingSteps(events, undefined);
+    const clonePath = await projectClone();
+    let commands = 0;
+    const sites = new RunSites({
+      clonePath,
+      ...options,
+      provider: () =>
+        ({
+          name: 'fake',
+          create: async () => ({
+            sandboxHomedir: `${FOLDER}/home`,
+            worktreePath: '/w',
+            close: async () => void events.push('made sandbox closed'),
+          }),
+        }) as unknown as SandboxProvider,
+      createSandbox: async (_, provider) => {
+        await (provider as unknown as { create(options: object): Promise<unknown> }).create({});
+        commands += 1;
+        return {} as Sandbox;
+      },
+      runs: {
+        declare: async () => ({
+          recordFolder: () => Promise.reject(new Error('disk full')),
+          withdraw: async () => void events.push('run withdrawn'),
+        }),
+      },
+      strays: { kill: async () => new Map() },
+    });
+
+    await expect(sites.open(REVIEWER.request)).rejects.toThrow('disk full');
+
+    expect(commands).toBe(0);
+    expect(events).toContain('made sandbox closed');
+    expect(events.indexOf('made sandbox closed')).toBeLessThan(events.indexOf('run withdrawn'));
+  });
+
   it('records no folder for a sandbox whose home is none of its own, as the host home under noSandbox()', async () => {
     const { options } = recordingSteps([], undefined);
     const clonePath = await projectClone();

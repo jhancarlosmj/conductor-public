@@ -1,6 +1,6 @@
 {
   "name": "@jhancarlosmj/conductor",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Runs coding agents on a GitHub repository's tickets inside macOS sandboxes.",
   "license": "MIT",
   "repository": {

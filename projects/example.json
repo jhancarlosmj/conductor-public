@@ -7,6 +7,7 @@
   "clonePath": "/absolute/path/to/a/dedicated/clone",
   "baseBranch": "develop",
   "branchPrefix": "agent/",
+  "branchName": "number",
   "readyLabel": "ready-for-agent",
   "maxParallelTickets": 2,
   "actionsMinutes": { "budget": 2000, "reserve": 100 },

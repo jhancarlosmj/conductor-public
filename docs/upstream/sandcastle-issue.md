@@ -3,7 +3,7 @@
 The text below is about the two parts of the Conductor's local patch that Sandcastle 0.20.0 still needs (ADR 0007). What was sent:
 
 - **Part 1**, the removals that stop at a pinned file, as https://github.com/mattpocock/sandcastle/issues/1952.
-- **Part 2**, the read of `.sandcastle/.env`, lets a sandbox read files of the host, so its details stay out of public. https://github.com/mattpocock/sandcastle/issues/1953 asks the maintainers for a private channel to report it, with no details.
+- **Part 2**, the read of `.sandcastle/.env`, lets a sandbox read files of the host. https://github.com/mattpocock/sandcastle/issues/1953 asked the maintainers for a private channel, with no details. Once they turned private reporting on, the details went out as the advisory GHSA-6jfc-x2rw-r8gx (https://github.com/mattpocock/sandcastle/security/advisories/GHSA-6jfc-x2rw-r8gx). This file was already public by then, in the public repository's first release, and the advisory says so.
 
 ---
 

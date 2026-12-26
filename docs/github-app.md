@@ -11,9 +11,9 @@ bash scripts/create-github-app.sh
 From the installed package it is `dist/scripts/create-github-app.sh` beside the
 package's `dist/src/`; the doctor names its full path. The wizard opens each
 page of GitHub and says what to click there: the App's permissions (read and
-write on issues, pull requests and contents; read on metadata, checks and
-actions; no `workflows`), its id, its private key, and its installation on the
-repository alone.
+write on issues, pull requests and contents; read on metadata, checks, commit
+statuses and actions; no `workflows`), its id, its private key, and its
+installation on the repository alone.
 
 It copies the key the browser downloaded to
 `~/.conductor/github-app-<owner>.pem`, one per owner of the repository (lower
@@ -23,6 +23,23 @@ doctor` to run, their paths quoted. It writes nothing on GitHub itself and keeps
 no answer between runs. One App serves every project of the same owner; a
 project of another owner needs the wizard again, which leaves that owner's key
 beside the first.
+
+## An App made before commit statuses
+
+An App made with an older wizard lacks `statuses: read`. The Conductor then
+cannot read a pull request's checks, so it merges none and moves each ticket to
+`needs-decision`; the doctor names the missing permission. A person adds it by
+hand, in two steps:
+
+1. In the App's settings, «Permissions & events», «Repository permissions», set
+   «Commit statuses» to «Read-only» and save. `conductor doctor` gives the
+   command that opens that page.
+2. Accept the new permission in the App's installation, in the settings of the
+   account that owns the repository. Until then the App keeps its old
+   permissions.
+
+Then run `conductor doctor` again, and put `agent:review` back on each ticket
+that stopped for this.
 
 ## What the App writes
 

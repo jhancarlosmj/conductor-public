@@ -38,7 +38,9 @@ export const readKeyFile = async (path: string): Promise<string> => {
 
 /**
  * What the App may do on a repository (ADR 0019): read and write on issues,
- * pull requests and contents; read on metadata, checks and actions. Never
+ * pull requests and contents; read on metadata, checks, commit statuses and
+ * actions. A pull request's checks are its check runs, which `checks` reads,
+ * and its commit statuses, which only `statuses` does (#81). Never
  * `workflows`, so GitHub itself refuses a push of the App that changes
  * `.github/workflows/`.
  */
@@ -48,6 +50,7 @@ export const APP_PERMISSIONS = {
   contents: 'write',
   metadata: 'read',
   checks: 'read',
+  statuses: 'read',
   actions: 'read',
 } as const satisfies Readonly<Record<string, 'read' | 'write'>>;
 

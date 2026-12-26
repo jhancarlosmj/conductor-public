@@ -66,7 +66,7 @@ test('the run logs are named as the Conductor’s runLogFileName names them', as
   );
   await withDemo(checkout, async (demo, conductor) => {
     const { runLogFileName } = conductor;
-    const running = conductor.branchName('agent/', 13, 'Un agente trabaja en este');
+    const running = conductor.branchName({ branchPrefix: 'agent/' }, { number: 13, title: '' });
     assert.equal(basename(demo.runningLogPath), runLogFileName(running, '#13'));
     assert.equal(dirname(demo.reviewingLogPath), conductor.logsDir(demo.clonePath));
     const files = await readdir(conductor.logsDir(demo.clonePath));

@@ -100,6 +100,18 @@ describe('parseConfig', () => {
     expect(parseConfig(valid)).not.toHaveProperty('maxParallelTickets');
   });
 
+  it('reads what names the branches, and leaves it out when the project does', () => {
+    expect(parseConfig({ ...valid, branchName: 'title' }).branchName).toBe('title');
+    expect(parseConfig({ ...valid, branchName: 'number' }).branchName).toBe('number');
+    expect(parseConfig(valid)).not.toHaveProperty('branchName');
+  });
+
+  it.each(['slug', '', null, 1])('refuses %j as what names the branches', (branchName) => {
+    expect(() => parseConfig({ ...valid, branchName })).toThrow(
+      'branchName must be "number" or "title"',
+    );
+  });
+
   it.each([0, -1, 1.5, '2'])('refuses %j tickets at once', (maxParallelTickets) => {
     expect(() => parseConfig({ ...valid, maxParallelTickets })).toThrow(
       'maxParallelTickets must be a whole number of at least 1',

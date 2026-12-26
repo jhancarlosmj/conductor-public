@@ -1,4 +1,5 @@
 // A ticket as the Conductor sees it, whatever tracker holds it.
+import type { ProjectConfig } from './config.ts';
 import { hasLabel, sameLabel } from './label-names.ts';
 
 /** The states the Conductor writes on a ticket, one label each. */
@@ -130,8 +131,8 @@ export const canTransition = (from: LabelledState, to: TicketState): boolean =>
 
 const MAX_SLUG = 45;
 
-/** The ticket's branch: the project's prefix, its number and a short slug of its title. */
-export const branchName = (prefix: string, number: number, title: string): string => {
+/** The words of `title` without accents, joined by dashes and cut at a whole word. */
+const slugOf = (title: string): string => {
   const words = title
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
@@ -144,5 +145,19 @@ export const branchName = (prefix: string, number: number, title: string): strin
     if (next.length > MAX_SLUG) break;
     slug = next;
   }
-  return slug ? `${prefix}${number}-${slug}` : `${prefix}${number}`;
+  return slug;
+};
+
+/**
+ * The branch of a ticket's first launch: the project's prefix and the
+ * ticket's number, and a short slug of its title only when the project asks
+ * for it (`branchName: "title"`), since a title may be in any language. The
+ * logs of the ticket's runs take their names from the branch.
+ */
+export const branchName = (
+  config: Pick<ProjectConfig, 'branchPrefix' | 'branchName'>,
+  { number, title }: { readonly number: number; readonly title: string },
+): string => {
+  const slug = config.branchName === 'title' ? slugOf(title) : '';
+  return `${config.branchPrefix}${number}${slug && `-${slug}`}`;
 };

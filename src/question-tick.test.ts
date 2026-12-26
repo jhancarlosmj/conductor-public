@@ -191,7 +191,7 @@ describe('a ticket handed back with its question open', () => {
     expect(runner.resumes).toEqual([
       expect.objectContaining({
         ticket: 5,
-        branch: 'agent/5-anadir-el-saludo',
+        branch: 'agent/5',
         sessionId: 'session-1',
       }),
     ]);

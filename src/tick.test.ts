@@ -118,9 +118,7 @@ describe('tick', () => {
     expect(result).toEqual({ moved: [{ ticket: 5, state: 'agent:review' }] });
     expect(tracker.stateOf(5)).toBe('agent:review');
     expect(tracker.movedTo(5)).toEqual(['agent:queued', 'agent:running', 'agent:review']);
-    expect(runner.runs).toEqual([
-      expect.objectContaining({ ticket: 5, branch: 'agent/5-anadir-el-saludo' }),
-    ]);
+    expect(runner.runs).toEqual([expect.objectContaining({ ticket: 5, branch: 'agent/5' })]);
   });
 
   it('does nothing when no ticket is ready', async () => {
@@ -283,7 +281,7 @@ describe('tick', () => {
     tracker.issue(3).labels = ['ready-for-agent'];
 
     expect(await run()).toEqual({ moved: [{ ticket: 3, state: 'needs-decision' }] });
-    expect(runner.runs.map((r) => r.branch)).toEqual(['agent/3-ticket-3', 'agent/3-ticket-3']);
+    expect(runner.runs.map((r) => r.branch)).toEqual(['agent/3', 'agent/3']);
   });
 
   it("never launches again a ticket handed back with the agent's commit (jhancarlosmj/conductor#31)", async () => {

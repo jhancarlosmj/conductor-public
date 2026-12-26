@@ -42,7 +42,7 @@ const config: ProjectConfig = testProject({
   agent: { model: 'claude-test' },
 });
 
-const BRANCH = 'agent/5-anadir-el-saludo';
+const BRANCH = 'agent/5';
 
 const finished: AgentOutcome = {
   completed: true,
@@ -210,6 +210,19 @@ describe('a launch', () => {
     expect(comments().at(-1)).toContain(
       '```\nRecomiendo fusionar la rama tal como está: `afec3ce` ya hace lo que pide.\n```',
     );
+  });
+
+  it('launches again on the branch the journal names, whatever a first launch would name it today', async () => {
+    const earlier = 'agent/5-anadir-el-saludo';
+    await journal.record(5, {
+      type: 'attempt',
+      kind: 'launch',
+      branch: earlier,
+      completed: false,
+      closingRequest: { criteria: [] },
+    });
+    await run({ kind: 'launch' });
+    expect(runner.runs.map((each) => each.branch)).toEqual([earlier]);
   });
 
   describe('on a branch its clone kept from an earlier attempt (jhancarlosmj/conductor#31)', () => {

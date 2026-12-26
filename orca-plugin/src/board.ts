@@ -154,7 +154,7 @@ export const buildBoard = (
       number: issue.number,
       title: issue.title,
       url: issue.url,
-      branch: record?.branch ?? branchName(config.branchPrefix, issue.number, issue.title),
+      branch: record?.branch ?? branchName(config, issue),
       since: since.get(issue.number) ?? null,
       conflict: isConflict(state) ? [...state.conflict] : null,
       braked: isBraked(issue),

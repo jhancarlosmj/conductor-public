@@ -21,7 +21,7 @@ import { GitWiki } from './wiki.ts';
 import { MemoryLocks } from './lock.ts';
 import { testProject } from '../test/project-config.ts';
 
-const BRANCH = 'agent/5-anadir-el-saludo';
+const BRANCH = 'agent/5';
 const BODY = `## Qué construir
 
 Un saludo.

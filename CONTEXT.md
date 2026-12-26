@@ -80,6 +80,10 @@ _Avoid_: infrastructure, dependencies, containers (for the concept)
 The project's pnpm store on the host, which only a fetch of the base's lockfile writes, at the sha origin gives for the base. Each attempt and each review installs from a store copy of its own, writable, removed when the run ends, so nothing one agent changes reaches another run.
 _Avoid_: package store, cache, shared store, layer
 
+**Toolchain**:
+A folder of tools on the host, such as Flutter's, that a project names because its commands write inside their own installation. The agent, each reviewer and the screen walk's stack get a copy of their own, writable and first on their `PATH`, removed when the run ends, so nothing a run writes reaches the host's folder or another run.
+_Avoid_: SDK, installation, tool cache
+
 **Trusted clone**:
 The Conductor's own clone of origin, which no sandbox mounts. It fetches the base from origin and takes each agent's commit from the agent's run clone with every object checked against its hash, and pushes and merges from there, so the policy, the reviewers' prompts and what a commit changes are read from it. Each review works in a copy of it of its own, removed when the review ends. Every command names its git dir, so one emptied is cloned again from origin, never read through the project's clone above it.
 _Avoid_: mirror, base clone, safe clone

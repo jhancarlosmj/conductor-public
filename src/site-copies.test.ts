@@ -19,11 +19,15 @@ import { TrustedClone } from './trusted-clone.ts';
 /** Set by a test to make each clonefile(2) copy come out with an empty git dir. */
 let emptyCopies = false;
 
+/** Set by a test to hear of each clonefile(2) copy as it is made. */
+let copyEvents: string[] | undefined;
+
 vi.mock('./folder-copies.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./folder-copies.ts')>();
   return {
     ...actual,
     cloneFolder: async (from: string, to: string) => {
+      copyEvents?.push('copy');
       if (!emptyCopies) return actual.cloneFolder(from, to);
       await mkdir(join(to, '.git'), { recursive: true });
     },
@@ -351,10 +355,15 @@ describe('TrustedCopies', () => {
     const sha = await agentCommit('agent/6-x', { 'a.txt': 'a\n' });
     const events: string[] = [];
 
-    const copy = await copies(recordingLocks(events)).copy(sha, REVIEW);
-    await copy.remove();
+    copyEvents = events;
+    try {
+      const copy = await copies(recordingLocks(events)).copy(sha, REVIEW);
+      await copy.remove();
+    } finally {
+      copyEvents = undefined;
+    }
 
-    expect(events).toEqual(['hold clone', 'free clone']);
+    expect(events).toEqual(['hold clone', 'copy', 'free clone']);
   });
 
   it('makes no copy of a commit the trusted clone does not hold, and leaves none behind', async () => {

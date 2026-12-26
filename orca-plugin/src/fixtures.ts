@@ -104,7 +104,7 @@ export const liveFixture = (tail: string, version = 'v1', notes: string | null =
       role: 'agent',
       reviewer: null,
       sha: SHA_RUN,
-      log: 'agent-13-un-agente-trabaja-en-este--13.log',
+      log: 'agent-13--13.log',
       startedAt: '2026-12-13T09:05:00.000Z',
       updatedAt: Date.parse('2026-12-13T09:06:00Z'),
       sessionId: null,
@@ -118,7 +118,7 @@ export const liveFixture = (tail: string, version = 'v1', notes: string | null =
     at: Date.parse('2026-12-13T11:55:00Z'),
     running: true,
     summary: [{ text: 'demo: #12 → agent:queued', move: { ticket: 12, state: 'agent:queued' } }],
-    progress: ['[#13] Started on branch agent/13-un-agente-trabaja-en-este'],
+    progress: ['[#13] Started on branch agent/13'],
     actionsMinutes: null,
     heldForMinutes: [],
     actionsMinutesShort: false,
@@ -131,7 +131,7 @@ export const liveFixture = (tail: string, version = 'v1', notes: string | null =
 export const detailFixture: TicketDetail = {
   number: 15,
   url: 'https://github.com/demo/conductor-demo/issues/15',
-  branch: 'agent/15-el-agente-tiene-una-pregunta',
+  branch: 'agent/15',
   sessionId: 'session-15',
   pullRequest: null,
   failures: 2,
@@ -186,5 +186,5 @@ export const detailFixture: TicketDetail = {
 export const PROTECTED_REASON = [
   'El cambio en `b1b2c3d4e5f6` toca rutas protegidas, que solo fusiona una persona:\n- `.github/workflows/ci.yml`\n- `conductor-policy.json`',
   'No subo la rama a origin ni abro la PR: los checks de GitHub ejecutan lo que trae la rama, así que súbela solo después de leer el cambio. Esta orden lo muestra en el host:\n\n```\nGIT_NO_REPLACE_OBJECTS=1 git -C ~/clone/.sandcastle/trusted diff c0ffee...b1b2c3\n```',
-  'Y esta sube la rama `agent/15-el-agente-tiene-una-pregunta` desde el clon de confianza, para revisarla en una PR contra `main`:\n\n````\nGIT_NO_REPLACE_OBJECTS=1 git -C ~/clone/.sandcastle/trusted push origin b1b2c3:refs/heads/agent/15-el-agente-tiene-una-pregunta\n````',
+  'Y esta sube la rama `agent/15` desde el clon de confianza, para revisarla en una PR contra `main`:\n\n````\nGIT_NO_REPLACE_OBJECTS=1 git -C ~/clone/.sandcastle/trusted push origin b1b2c3:refs/heads/agent/15\n````',
 ].join('\n\n');

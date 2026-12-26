@@ -147,13 +147,26 @@ describe('the transition table', () => {
 });
 
 describe('branchName', () => {
-  it('joins the prefix, the number and a slug of the title without accents', () => {
-    expect(
-      branchName('agent/', 12, 'Esqueleto del Conductor: un ticket listo llega a review'),
-    ).toBe('agent/12-esqueleto-del-conductor-un-ticket-listo-llega');
+  const ticket = {
+    number: 12,
+    title: 'Añadir el diario: un ticket listo llega a review y se queda',
+  };
+
+  it.each([{}, { branchName: 'number' as const }])(
+    'is the prefix and the number, with the title left out, for %j',
+    (naming) => {
+      expect(branchName({ branchPrefix: 'agent/', ...naming }, ticket)).toBe('agent/12');
+    },
+  );
+
+  it('adds a slug of the title without accents, cut at a whole word, when the project asks', () => {
+    expect(branchName({ branchPrefix: 'agent/', branchName: 'title' }, ticket)).toBe(
+      'agent/12-anadir-el-diario-un-ticket-listo-llega-a',
+    );
   });
 
-  it('falls back to the number alone when the title has no usable characters', () => {
-    expect(branchName('agent/', 9, '¿¡!?')).toBe('agent/9');
+  it('is the number alone when the title has no usable characters', () => {
+    const named = { branchPrefix: 'agent/', branchName: 'title' } as const;
+    expect(branchName(named, { number: 9, title: '¿¡!?' })).toBe('agent/9');
   });
 });

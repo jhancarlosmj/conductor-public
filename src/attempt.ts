@@ -189,9 +189,11 @@ export const attempt = async (deps: TickDeps, request: AttemptRequest): Promise<
   const { ticket, moves } = request;
   const limits = runLimits(config);
   const closing = closingRequest(ticket.body, config.wiki);
+  // A launch after the first one goes on in the branch the journal names, the
+  // one its kept clone has, whatever a first launch would name it today.
   const branch =
     request.kind === 'launch'
-      ? branchName(config.branchPrefix, ticket.number, ticket.title)
+      ? ((await journal.read(ticket.number))?.branch ?? branchName(config, ticket))
       : request.record.branch;
 
   const resume = request.kind === 'launch' ? null : resumeOf(request, limits, closing);

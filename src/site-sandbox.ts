@@ -1,25 +1,59 @@
 // The sandbox every run site starts: seatbelt() on the site's clone, with the
 // variables, mounts and Mach services each run needs (CONTEXT.md, ADR 0006).
 // What a role adds to it, its store and its paths of the host, the run site
-// passes in as the role decided (site-roles.ts).
+// passes in as the role decided (site-roles.ts), and what to do once the
+// sandbox's own folder exists, before anything runs in it (ADR 0020).
 import { join } from 'node:path';
 import { homedir } from 'node:os';
 import type { BindMountSandboxProvider, MountConfig, NoSandboxProvider } from '@ai-hero/sandcastle';
 import { seatbelt } from '@ai-hero/sandcastle/sandboxes/seatbelt';
 import type { ServiceVariables } from './agent-runner.ts';
-import { LOCKS_VARIABLE, STORE_VARIABLE, type SandboxStore } from './pnpm-store.ts';
+import type { SandboxStore } from './pnpm-store.ts';
+import {
+  BROWSERS_VARIABLE,
+  LOCKS_VARIABLE,
+  SANDBOX_VARIABLE,
+  STORE_VARIABLE,
+} from './sandbox-variables.ts';
+import { sandboxFolderOfHome, type SandboxFolder } from './stray-processes.ts';
 
 /** A sandbox that works on the clone's own checkout: seatbelt(), or noSandbox() in tests. */
 export type SandboxProvider = BindMountSandboxProvider | NoSandboxProvider;
 
-export const BROWSERS_VARIABLE = 'PLAYWRIGHT_BROWSERS_PATH';
+/** What a provider's sandbox is, as far as the host reads it: its home, and its close. */
+interface MadeSandbox {
+  readonly sandboxHomedir?: string;
+  close?(): Promise<unknown>;
+}
 
 /**
- * Set to "1" in every sandbox, so a project's checks can leave out the tests
- * that need the host, such as those that call ps, which seatbelt() refuses.
- * The pull request checks still run every test before a merge.
+ * Has `provider` give `found` the folder of the sandbox it makes, its home's
+ * folder as seatbelt() makes them, before it hands the sandbox to Sandcastle,
+ * which runs nothing in it until then. A provider with no `create` of its own,
+ * and a home that is no sandbox folder, as the host's under noSandbox(), give none.
+ * A sandbox whose folder could not be recorded is closed, and its start fails.
  */
-export const SANDBOX_VARIABLE = 'CONDUCTOR_SANDBOX';
+export const onSandboxFolder = (
+  provider: SandboxProvider,
+  found: (folder: SandboxFolder) => Promise<void>,
+): void => {
+  const maker = provider as { create?: (options: unknown) => Promise<MadeSandbox> };
+  const create = maker.create;
+  if (typeof create !== 'function') return;
+  maker.create = async (options) => {
+    const made = await create.call(provider, options);
+    const folder =
+      made.sandboxHomedir === undefined ? null : sandboxFolderOfHome(made.sandboxHomedir);
+    if (folder === null) return made;
+    try {
+      await found(folder);
+    } catch (error) {
+      await made.close?.().catch(() => undefined);
+      throw error;
+    }
+    return made;
+  };
+};
 
 /**
  * Where Playwright keeps its browsers on the host. "0" is Playwright's own

@@ -111,12 +111,11 @@ export const sizeOf = (path: string): Promise<string> =>
     () => 'an unknown size',
   );
 
-/** A run's own folder, empty when made. */
-export interface FolderCopy {
-  readonly folder: string;
+/** What a run gets of its copy: what the caller filled its folder with, and how to remove it. */
+export type FolderCopy<T> = T & {
   /** Removes the folder, or moves it aside when it will not go. */
   remove(): Promise<void>;
-}
+};
 
 /**
  * The run folders under `root`: `runs/` holds one per run, beside its owner
@@ -137,18 +136,37 @@ export class FolderCopies {
     this.remove = remove;
   }
 
-  /** A new empty folder for a run of this process. */
-  async make(): Promise<FolderCopy> {
+  /**
+   * A copy for a run of this process, the one way a copy is made: the copies
+   * whose run died go first, then a new empty folder is made beside its
+   * owner file, and `fill` fills it and says what the run gets of it. A fill
+   * that fails leaves nothing behind: the folder and its owner go, and the
+   * error reaches the caller.
+   */
+  async copy<T extends object>(fill: (folder: string) => Promise<T>): Promise<FolderCopy<T>> {
+    await this.removeDeadCopies();
+    const folder = await this.make();
+    const remove = () => this.removeCopy(folder);
+    try {
+      return { ...(await fill(folder)), remove };
+    } catch (error) {
+      await remove();
+      throw error;
+    }
+  }
+
+  /** A new empty folder for a run of this process, beside its owner file. */
+  private async make(): Promise<string> {
     await mkdir(this.runs, { recursive: true });
     const folder = join(this.runs, `${process.pid}-${randomBytes(6).toString('hex')}`);
     // The owner first, so a copy is never left without one to remove it by.
     await writeFile(`${folder}.owner`, await processIdentity());
     await mkdir(folder);
-    return { folder, remove: () => this.removeCopy(folder) };
+    return folder;
   }
 
   /** Remove the copies whose run died with its process, and try the stuck ones again. */
-  async removeDeadCopies(): Promise<void> {
+  private async removeDeadCopies(): Promise<void> {
     await mkdir(this.runs, { recursive: true });
     for (const name of await readdir(this.runs)) {
       if (!name.endsWith('.owner')) continue;

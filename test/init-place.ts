@@ -291,6 +291,7 @@ const fakeAppApi = async (): Promise<string> => {
     contents: 'write',
     metadata: 'read',
     checks: 'read',
+    statuses: 'read',
     actions: 'read',
   };
   const server = createServer((request, response) => {

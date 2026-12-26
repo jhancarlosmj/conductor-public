@@ -11,6 +11,7 @@ import {
   APP_PERMISSIONS,
   GitHubAppError,
   installationToken,
+  missingPermissions,
   type GitHubApi,
   fetchApi,
   readKeyFile,
@@ -196,6 +197,22 @@ describe('the installation found', () => {
       expect(calls.map((call) => call.method)).toEqual(['GET', 'GET']);
     },
   );
+});
+
+describe('missingPermissions', () => {
+  it('names statuses: read for an App made before it was asked for (#81)', () => {
+    const before = {
+      issues: 'write',
+      pull_requests: 'write',
+      contents: 'write',
+      metadata: 'read',
+      checks: 'read',
+      actions: 'read',
+    };
+
+    expect(missingPermissions(before)).toEqual(['statuses: read']);
+    expect(missingPermissions({ ...before, statuses: 'read' })).toEqual([]);
+  });
 });
 
 describe('readKeyFile', () => {

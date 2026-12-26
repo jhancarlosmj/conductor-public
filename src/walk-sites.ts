@@ -15,7 +15,7 @@ import { realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { shellCommand } from './pnpm-store.ts';
 import type { RunSite } from './run-site.ts';
-import { SANDBOX_VARIABLE } from './site-sandbox.ts';
+import { SANDBOX_VARIABLE } from './sandbox-variables.ts';
 import type { WalkHarnessSiteRequest, WalkStackSiteRequest } from './site-roles.ts';
 import type {
   HarnessSiteOptions,

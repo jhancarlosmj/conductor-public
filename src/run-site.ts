@@ -37,10 +37,9 @@ import {
   type RunIdentity,
   type RunSiteRequest,
 } from './site-roles.ts';
-import { siteSandbox, type SandboxProvider } from './site-sandbox.ts';
+import { onSandboxFolder, siteSandbox, type SandboxProvider } from './site-sandbox.ts';
 import {
   hostStrayKiller,
-  sandboxFolderOfHome,
   type SandboxFolder,
   type StrayKiller,
   type StrayKills,
@@ -155,41 +154,6 @@ interface SiteClone {
   readonly expose?: () => Promise<() => Promise<void>>;
   readonly commits?: () => Promise<string[]>;
 }
-
-/** What a provider's sandbox is, as far as the host reads it: its home, and its close. */
-interface MadeSandbox {
-  readonly sandboxHomedir?: string;
-  close?(): Promise<unknown>;
-}
-
-/**
- * Has `provider` give `found` the folder of the sandbox it makes, its home's
- * folder as seatbelt() makes them, before it hands the sandbox to Sandcastle,
- * which runs nothing in it until then. A provider with no `create` of its own,
- * and a home that is no sandbox folder, as the host's under noSandbox(), give none.
- * A sandbox whose folder could not be recorded is closed, and its start fails.
- */
-const onSandboxFolder = (
-  provider: SandboxProvider,
-  found: (folder: SandboxFolder) => Promise<void>,
-): void => {
-  const maker = provider as { create?: (options: unknown) => Promise<MadeSandbox> };
-  const create = maker.create;
-  if (typeof create !== 'function') return;
-  maker.create = async (options) => {
-    const made = await create.call(provider, options);
-    const folder =
-      made.sandboxHomedir === undefined ? null : sandboxFolderOfHome(made.sandboxHomedir);
-    if (folder === null) return made;
-    try {
-      await found(folder);
-    } catch (error) {
-      await made.close?.().catch(() => undefined);
-      throw error;
-    }
-    return made;
-  };
-};
 
 /** The sites of a project's runs. */
 export class RunSites implements RunSiteOpener {

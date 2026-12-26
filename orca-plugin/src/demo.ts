@@ -341,7 +341,7 @@ export const createDemo = async (
 ): Promise<Demo> => {
   const fixtures = await loadFixtures(conductor);
   const { branchName } = conductor;
-  const branch = (ticket: DemoTicket) => branchName('agent/', ticket.number, ticket.title);
+  const branch = (ticket: DemoTicket) => branchName({ branchPrefix: 'agent/' }, ticket);
   const clonePath = join(dir, 'clone');
   const { journalDir, locksDir, logsDir, sandboxRunsDir } = conductor;
   const { agentRunName, reviewBranch, reviewerRunName, runLogFileName } = conductor;

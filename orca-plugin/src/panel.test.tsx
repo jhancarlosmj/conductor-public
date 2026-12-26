@@ -125,7 +125,7 @@ test("an agent's log follows without a reload", async () => {
   view = await mount(panel, { host });
   await view.select({ label: 'Vista' }, 'agents');
   await view.settled();
-  const log = view.find({ type: 'CodeView', label: 'agent-13-un-agente-trabaja-en-este--13.log' });
+  const log = view.find({ type: 'CodeView', label: 'agent-13--13.log' });
   assert.equal(log?.props['code'], 'Agent started\nBash(pnpm run check)\n');
   assert.deepEqual(view.errors, []);
 });
@@ -205,7 +205,7 @@ test('the screen walk, the store fill and the check of the git hooks show among 
       'relleno del store',
     ],
   );
-  assert.ok(view.find({ type: 'CodeView', label: 'agent-13-un-agente-trabaja-en-este--13.log' }));
+  assert.ok(view.find({ type: 'CodeView', label: 'agent-13--13.log' }));
   assert.equal(view.findAll({ text: 'sin log' }).length, 4);
   assert.equal(view.findAll({ type: 'Code', text: SHA_RUN.slice(0, 12) }).length, 5);
   assert.deepEqual(view.errors, []);
@@ -568,7 +568,7 @@ test('the reason of a protected change shows the paths and the diff and push com
   assert.deepEqual(blocks, [
     '.github/workflows/ci.yml\nconductor-policy.json',
     'GIT_NO_REPLACE_OBJECTS=1 git -C ~/clone/.sandcastle/trusted diff c0ffee...b1b2c3',
-    'GIT_NO_REPLACE_OBJECTS=1 git -C ~/clone/.sandcastle/trusted push origin b1b2c3:refs/heads/agent/15-el-agente-tiene-una-pregunta',
+    'GIT_NO_REPLACE_OBJECTS=1 git -C ~/clone/.sandcastle/trusted push origin b1b2c3:refs/heads/agent/15',
   ]);
   // The prose around them stays Markdown, its backticks as code.
   const prose = shown.findAll({ type: 'Markdown' }).map((part) => String(part.props['content']));
@@ -893,7 +893,7 @@ test('a folded column stays folded after a look at another tab', async () => {
 
 test('a ticket’s run logs show folded, and each is read when it unfolds (jhancarlosmj/conductor#37)', async () => {
   const reviewed = 'b1b2c3d4e5f60718293a4b5c6d7e8f9011223344';
-  const agentLog = 'agent-15-el-agente-tiene-una-pregunta--15.log';
+  const agentLog = 'agent-15--15.log';
   const reviewerLog = 'conductor-review-15-b1b2c3d4e5f6--15-release-reviewer.log';
   const asked: string[] = [];
   const host = mockHost({
@@ -944,7 +944,7 @@ test('a ticket’s run logs show folded, and each is read when it unfolds (jhanc
   assert.deepEqual(view.refusals, []);
 });
 
-const RUNNING_LOG = 'agent-13-un-agente-trabaja-en-este--13.log';
+const RUNNING_LOG = 'agent-13--13.log';
 const TOLD = 'Reproduzco el fallo antes de tocar nada.\n';
 const WHOLE = `Agent started\n${TOLD}Bash(pnpm run check)\n`;
 
@@ -998,7 +998,7 @@ test('a sandbox run with no notes shows its whole log, with no switch (jhancarlo
 });
 
 test('a ticket’s run log shows its notes, the whole log at the switch, and the log of a run with no notes (jhancarlosmj/conductor#38)', async () => {
-  const agentLog = 'agent-15-el-agente-tiene-una-pregunta--15.log';
+  const agentLog = 'agent-15--15.log';
   const reviewerLog = 'conductor-review-15-b1b2c3d4e5f6--15-release-reviewer.log';
   const host = mockHost({
     requests: {

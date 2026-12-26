@@ -231,18 +231,13 @@ export class TrustedCopies implements SiteCopies {
   copy(role: CopyRole, sha: string, branch: string): Promise<SiteCopy> {
     const folders = this.folders(role);
     return this.trusted.exclusive(async (tx) => {
-      await folders.removeDeadCopies();
       const base = await tx.lastBase();
       await tx.fetchCommit(sha);
-      const { folder, remove } = await folders.make();
-      try {
+      return folders.copy(async (folder) => {
         const path = join(folder, 'clone');
         await copyTrustedClone(tx, this.clonePath, path, branch, sha, role);
-        return { path, base, remove };
-      } catch (error) {
-        await remove();
-        throw error;
-      }
+        return { path, base };
+      });
     });
   }
 }

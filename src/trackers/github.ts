@@ -103,10 +103,18 @@ export type Wait = (ms: number) => Promise<void>;
 
 const wait: Wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** What a call of `gh` runs, as its error names it: `pr view`, or `api` and its route. */
+const commandOf = (args: readonly string[]) =>
+  args
+    .filter((arg) => !arg.startsWith('-'))
+    .slice(0, 2)
+    .join(' ');
+
 /**
  * `gh` at `bin`, run with `env` as its whole environment: the person's own by
  * default, the App's token alone in a tick (app-writes.ts). Its standard input
- * is closed after `stdin`, or at once with none.
+ * is closed after `stdin`, or at once with none. An error names the first two
+ * words of the command that are not options: for `gh api`, the route.
  */
 export const execGh =
   (bin = 'gh', env: () => Promise<NodeJS.ProcessEnv> = async () => process.env): Gh =>
@@ -119,11 +127,7 @@ export const execGh =
         { env: environment, maxBuffer: 64 * 1024 * 1024 },
         (error, stdout, stderr) => {
           if (error) {
-            reject(
-              new Error(
-                `gh ${args.slice(0, 2).join(' ')} failed: ${stderr.trim() || error.message}`,
-              ),
-            );
+            reject(new Error(`gh ${commandOf(args)} failed: ${stderr.trim() || error.message}`));
           } else resolve(stdout);
         },
       );

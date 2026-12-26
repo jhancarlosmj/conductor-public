@@ -16,6 +16,12 @@ Conductor works at once. The host's own cap, across every project, lives in
 `~/.conductor/host.json` (see
 [The host's cap](tick.md#the-hosts-cap)).
 
+`branchPrefix` and `branchName` name each ticket's branch, and with it the logs
+of its runs. `branchName` (optional) is `"number"`, the default, for the prefix
+and the ticket's number (`agent/12`), or `"title"` to add a short form of the
+ticket's title (`agent/12-add-the-journal`), in whatever language the title is.
+A ticket that already ran keeps the branch its journal names.
+
 ## The App and the notified person
 
 `githubApp` and `notify` are required (ADR 0019). `githubApp` is

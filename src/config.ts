@@ -6,6 +6,11 @@ import { isAbsolute, join, normalize, resolve, sep } from 'node:path';
 import type { ActionsMinutesConfig } from './actions-minutes.ts';
 import { parseAgentSettings, type AgentSettings } from './agent-settings.ts';
 import { hostFolder } from './host-files.ts';
+import { isReservedVariable } from './sandbox-variables.ts';
+
+/** What a ticket's branch may be named with. */
+const BRANCH_NAMINGS = ['number', 'title'] as const;
+export type BranchNaming = (typeof BRANCH_NAMINGS)[number];
 
 export interface ProjectConfig {
   readonly name: string;
@@ -15,6 +20,11 @@ export interface ProjectConfig {
   /** The branch each ticket's branch starts from, taken from `origin`. */
   readonly baseBranch: string;
   readonly branchPrefix: string;
+  /**
+   * What names a ticket's branch after the prefix: its number alone, the
+   * default, or its number and a slug of its title.
+   */
+  readonly branchName?: BranchNaming;
   readonly readyLabel: string;
   /**
    * How many tickets the Conductor works at once; 1 when left out. A
@@ -276,6 +286,11 @@ export const parseConfig = (raw: unknown, home: string = homedir()): ProjectConf
     throw new ConfigError('maxParallelTickets must be a whole number of at least 1');
   }
 
+  const branchName = BRANCH_NAMINGS.find((naming) => naming === raw['branchName']);
+  if (raw['branchName'] !== undefined && !branchName) {
+    throw new ConfigError('branchName must be "number" or "title"');
+  }
+
   const gitHooksInstall = raw['gitHooksInstall'];
   if (
     gitHooksInstall !== undefined &&
@@ -320,6 +335,7 @@ export const parseConfig = (raw: unknown, home: string = homedir()): ProjectConf
     clonePath,
     baseBranch: text(raw, 'baseBranch', ''),
     branchPrefix: text(raw, 'branchPrefix', ''),
+    ...(branchName ? { branchName } : {}),
     readyLabel: raw['readyLabel'] === undefined ? 'ready-for-agent' : text(raw, 'readyLabel', ''),
     ...(maxParallelTickets === undefined
       ? {}
@@ -547,26 +563,6 @@ const DOCKER_NAME = /^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/;
 const SERVICE_NAME = /^[a-z][a-z0-9-]*$/;
 const IMAGE_DIGEST = /@sha256:[0-9a-f]{64}$/;
 const VARIABLE = /^[A-Z_][A-Z0-9_]*$/;
-
-/**
- * Variables the sandbox, the agent, Node, git or the loader already read, which
- * a service may not replace.
- */
-const isReservedVariable = (name: string): boolean =>
-  [
-    'HOME',
-    'PATH',
-    'TMPDIR',
-    'USER',
-    'LOGNAME',
-    'SHELL',
-    'NODE_OPTIONS',
-    'PLAYWRIGHT_BROWSERS_PATH',
-    'CONDUCTOR_SANDBOX',
-    'PNPM_CONFIG_STORE_DIR',
-    'XDG_RUNTIME_DIR',
-  ].includes(name) ||
-  ['CLAUDE_', 'ANTHROPIC_', 'GIT_', 'DYLD_', 'LD_'].some((prefix) => name.startsWith(prefix));
 
 const textRecord = (from: Json, key: string, where: string): Record<string, string> => {
   const value = from[key];
