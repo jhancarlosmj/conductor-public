@@ -96,5 +96,5 @@ States: `TICKET_STATES` at `ticket.ts:4-10`, plus ready, a ticket with no state 
 
 ## Where the code and the documents differ
 
-- Path reviewers run one after another, not in parallel: `review.ts:2-3`, the loop at `review.ts:822`, and the README agree. Only tickets run in parallel, one per slot.
+- Path reviewers run one after another, not in parallel: `review.ts:2-3`, the loop at `review.ts:822`, and `docs/tick.md` agree. Only tickets run in parallel, one per slot.
 - No file in the repository sets the launchd interval. `tick.ts:6` and `main.ts:1` say "every few minutes"; no plist is checked in.

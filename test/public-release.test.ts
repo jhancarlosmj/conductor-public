@@ -226,6 +226,19 @@ describe('public-release', () => {
     expect(await git(at.bare, 'tag', '--list')).toBe('v1.2.3\nv1.3.0');
   });
 
+  it('exports main when git archive ends after the tar that reads it', async () => {
+    const at = await place();
+    const real = (await exec('sh', ['-c', 'command -v git'])).stdout.trim();
+    // Its output closes, so tar ends, half a second before git does.
+    await writeFile(
+      join(at.bin, 'git'),
+      `#!/bin/sh\n'${real}' "$@" || exit\nif [ "$1" = archive ]; then exec >&- 2>&-; sleep 0.5; fi\n`,
+    );
+    await chmod(join(at.bin, 'git'), 0o755);
+    const ran = await release(at);
+    expect(ran.code, ran.output).toBe(0);
+  });
+
   it('refuses a version the public repository already has', async () => {
     const at = await place();
     expect((await release(at, '--push')).code).toBe(0);

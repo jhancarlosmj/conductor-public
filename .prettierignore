@@ -6,3 +6,6 @@ docs/diagrams/topology.html
 
 # Built by tsc for the package (tsconfig.build.json).
 dist/
+
+# What `pnpm pack` packs from (scripts/stage-package.ts).
+.package/

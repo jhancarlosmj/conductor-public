@@ -2503,6 +2503,7 @@ describe('the walk of the screens', () => {
       `La instalación del arnés, en la base \`${base.slice(0, 12)}\` (\`pnpm install\`) salió con 1, sin salida.`,
     );
     expect(comment).toContain('El proyecto no declara `gitHooksInstall`');
+    expect(comment).toContain('ver `gitHooksInstall` en `docs/configuration.md` del Conductor');
     expect(runner.reviews).toEqual([]);
   });
 

@@ -238,6 +238,7 @@ importers:
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@types/node@24.19.2)(vite@8.4.2(@types/node@24.19.2)(esbuild@0.28.2))
+    publishDirectory: .package
 
 packages:
   '@ai-hero/sandcastle@0.20.0':

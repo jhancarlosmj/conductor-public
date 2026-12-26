@@ -173,6 +173,47 @@ describe('the package npm publishes (#68)', () => {
     expect([...shipped].sort()).toEqual([...(await sandcastleClosure())].sort());
   });
 
+  // Sandcastle's source maps were 13 of the 18.7 MB of 0.1.1, and Node reads none of them.
+  it('holds no source map, and every other file of Sandcastle and its dependencies as the checkout has it', async () => {
+    expect(files.filter((path) => path.endsWith('.map'))).toEqual([]);
+
+    const checkout = join(ROOT, 'node_modules', '@ai-hero', 'sandcastle');
+    const bundled = join(installed, 'node_modules', '@ai-hero', 'sandcastle');
+    const listed = (await readdir(join(checkout, 'dist'), { recursive: true })).sort();
+    // The checkout keeps its own maps: what is packed is a copy, never pnpm's hard links.
+    expect(listed).toContain('index.js.map');
+    expect((await readdir(join(bundled, 'dist'), { recursive: true })).sort()).toEqual(
+      listed.filter((path) => !path.endsWith('.map')),
+    );
+    for (const path of listed.filter((path) => /\.(js|ts)$/.test(path))) {
+      expect(await readFile(join(bundled, 'dist', path), 'utf8')).toBe(
+        await readFile(join(checkout, 'dist', path), 'utf8'),
+      );
+    }
+  });
+
+  it('runs with source maps turned on and warns of none missing', async () => {
+    const result = await run(
+      process.execPath,
+      [
+        '--enable-source-maps',
+        '--input-type=module',
+        '-e',
+        "await import('@ai-hero/sandcastle/sandboxes/seatbelt'); await import('./cli.js');",
+        '--',
+        'conductor',
+        'tick',
+        '--help',
+      ],
+      { PATH, HOME: root },
+      join(installed, 'dist', 'src'),
+    );
+
+    expect(result.stderr).toBe('');
+    expect(result.code).toBe(0);
+    expect(result.stdout).toMatch(/^uso: conductor tick /);
+  });
+
   it('carries the patched Sandcastle, the one the Conductor imports, and npm fetches no other (ADR 0007)', async () => {
     const own = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'));
     const bundled = await realpath(join(installed, 'node_modules', '@ai-hero', 'sandcastle'));

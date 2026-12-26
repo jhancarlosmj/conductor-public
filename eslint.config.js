@@ -40,8 +40,9 @@ const fixtureUsers = [
 ];
 
 export default tseslint.config(
-  // .orca/ holds the typings Orca writes into the panel's folder; dist/ is tsc's build.
-  { ignores: ['**/node_modules/**', '**/coverage/**', '**/.orca/**', 'dist/**'] },
+  // .orca/ holds the typings Orca writes into the panel's folder; dist/ is tsc's build;
+  // .package/ is what pnpm packs from.
+  { ignores: ['**/node_modules/**', '**/coverage/**', '**/.orca/**', 'dist/**', '.package/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   { files: ['orca-plugin/**/*.{ts,tsx}'], rules: coreImportsBut(['panel-reads.ts']) },

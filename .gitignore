@@ -6,6 +6,9 @@ dist/
 # What `pnpm run build:web` builds for the package (orca-plugin/scripts/build-web.ts).
 dist/
 
+# What `pnpm pack` packs from (scripts/stage-package.ts).
+.package/
+
 # Each machine keeps its own project configuration; only the example is shared.
 projects/*.json
 !projects/example.json

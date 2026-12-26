@@ -401,7 +401,7 @@
                 class="dk"
                 src="%%ICON_apple_dark%%"
                 alt=""
-              />Host · macOS <span class="gc">src/main.ts:2 · README.md:3</span>
+              />Host · macOS <span class="gc">src/main.ts:2 · README.md</span>
             </div>
           </div>
           <div class="group gn" style="left: 744px; top: 84px; width: 320px; height: 206px">
@@ -546,7 +546,7 @@
             <div class="tile"><img src="%%ICON_config%%" alt="" /></div>
             <div class="name"><span>webapp.json</span></div>
             <div class="role"><span>projects/, ignored</span></div>
-            <div class="cite"><span>README.md:256</span></div>
+            <div class="cite"><span>docs/configuration.md</span></div>
           </div>
           <div class="node" style="left: 488px; top: 130px">
             <div class="tile"><img src="%%ICON_ticklog%%" alt="" /></div>
@@ -829,7 +829,7 @@
             loads the project's configuration; <code>webapp</code>'s is
             <code>projects/webapp.json</code>, ignored by git
           </td>
-          <td class="src">src/main.ts:32 · src/config.ts · README.md:256,364</td>
+          <td class="src">src/main.ts:32 · src/config.ts · docs/configuration.md</td>
         </tr>
         <tr>
           <td class="num">4</td>
@@ -974,9 +974,7 @@
             one container per service per run, published only on 127.0.0.1; the sandbox gets its
             URLs as variables
           </td>
-          <td class="src">
-            src/services.ts:46,148 · src/site-roles.ts:181,190,203 · README.md:131
-          </td>
+          <td class="src">src/services.ts:46,148 · src/site-roles.ts:181,190,203 · docs/tick.md</td>
         </tr>
         <tr>
           <td class="num">23</td>
@@ -1014,7 +1012,7 @@
         <tr>
           <td><code>webapp.json</code></td>
           <td><code>projects/&lt;project&gt;.json</code>, one per project</td>
-          <td class="src">README.md:256,364 · projects/example.json</td>
+          <td class="src">docs/configuration.md · projects/example.json</td>
         </tr>
         <tr>
           <td>Conductor panel, <code>panel-reads.ts</code></td>
@@ -1024,7 +1022,7 @@
         <tr>
           <td>&lt;clonePath&gt;</td>
           <td>the clone used only by the Conductor, holding its <code>.sandcastle/</code></td>
-          <td class="src">src/host-files.ts:28 · README.md:256 · ADR 0006</td>
+          <td class="src">src/host-files.ts:28 · docs/configuration.md · ADR 0006</td>
         </tr>
         <tr>
           <td><code>.env</code>, <code>.git/hooks</code></td>
@@ -1099,7 +1097,9 @@
         <tr>
           <td>Docker</td>
           <td>the host's Docker; the sandbox has none of its own</td>
-          <td class="src">src/services.ts · src/main.ts:45-47 · README.md:131,267</td>
+          <td class="src">
+            src/services.ts · src/main.ts:45-47 · docs/tick.md · docs/configuration.md
+          </td>
         </tr>
         <tr>
           <td>GitHub Issues, origin</td>
@@ -1109,7 +1109,7 @@
         <tr>
           <td>Anthropic API</td>
           <td>where Claude Code sends each session, with the OAuth token</td>
-          <td class="src">src/sandcastle-runner.ts:413,471 · README.md:242 · ADR 0009</td>
+          <td class="src">src/sandcastle-runner.ts:413,471 · docs/sandboxes.md · ADR 0009</td>
         </tr>
       </table>
 

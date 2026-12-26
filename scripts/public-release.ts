@@ -78,15 +78,18 @@ const exportSource = (root: string, into: string): Promise<void> =>
     archive.stderr.on('data', (chunk: Buffer) => (err += chunk.toString()));
     tar.stderr.on('data', (chunk: Buffer) => (err += chunk.toString()));
     archive.stdout.pipe(tar.stdin);
-    let archived: number | null = null;
+    // Either may end first, so the result waits for both.
+    const codes: (number | null)[] = [];
+    const ended = (code: number | null): void => {
+      codes.push(code);
+      if (codes.length < 2) return;
+      if (codes.every((each) => each === 0)) resolve();
+      else reject(new ScriptError(`git archive ${SOURCE} falló: ${err.trim()}`));
+    };
     archive.on('error', reject);
     tar.on('error', reject);
-    archive.on('close', (code) => (archived = code));
-    tar.on('close', (code) =>
-      archived === 0 && code === 0
-        ? resolve()
-        : reject(new ScriptError(`git archive ${SOURCE} falló: ${err.trim()}`)),
-    );
+    archive.on('close', ended);
+    tar.on('close', ended);
   });
 
 const identityEnv = (): NodeJS.ProcessEnv => ({

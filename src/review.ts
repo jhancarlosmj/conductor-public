@@ -204,7 +204,7 @@ const installFailed = (
     : null;
   const fix = gitHooksInstall
     ? `Si el \`prepare\` del proyecto escribe hooks de git, el clon del proyecto necesita los de la base, y ningún sandbox puede escribirlos (ADR 0004). Esta orden los escribe en el host sin ejecutar nada del clon:\n\n${codeBlock(hideHome(hooksInstallCommand(gitHooksInstall, { clonePath, exportBase: repository.exportCommand(base) })))}`
-    : 'El proyecto no declara `gitHooksInstall`. Si su `prepare` instala hooks de git, hace falta: añádelo a la configuración del proyecto (ver `gitHooksInstall` en el README) y con él este comentario trae la orden segura que los escribe en el clon. Si no, la salida de arriba dice qué le falta al entorno.';
+    : 'El proyecto no declara `gitHooksInstall`. Si su `prepare` instala hooks de git, hace falta: añádelo a la configuración del proyecto (ver `gitHooksInstall` en `docs/configuration.md` del Conductor) y con él este comentario trae la orden segura que los escribe en el clon. Si no, la salida de arriba dice qué le falta al entorno.';
   return [
     `El recorrido de pantallas de \`${shortSha(sha)}\` no pudo instalar, así que no lanzo los revisores: lo trato como un fallo del entorno, no como un veredicto sobre el cambio, y no cuenta como fallo del agente.`,
     `La instalación del arnés, en la base \`${shortSha(base)}\` (\`${hideHome(install.command)}\`) salió con ${install.exitCode}${output ? `. El final de su salida:\n\n${codeBlock(hideHome(output))}` : ', sin salida.'}`,

@@ -1,7 +1,7 @@
 // The projects the panel's picker offers (jhancarlosmj/conductor#48): the JSON files of
 // `~/.conductor/projects/`, where every project lives (jhancarlosmj/conductor#69), never a
-// checkout's `projects/`, and `example.json` left out, the template `conductor init` and the
-// README point to. Each is loaded with the Conductor's own `loadConfig` to say whether it is
+// checkout's `projects/`, and `example.json` left out, the template `conductor init` and
+// docs/configuration.md point to. Each is loaded with the Conductor's own `loadConfig` to say whether it is
 // valid and what it is named. For a valid one, the picker also says whether it is stopped
 // or silent, so the listing reads its tick log, its clone's sandbox run declarations and
 // what launchd says of its job, as the live view does for the project shown. Nothing is
