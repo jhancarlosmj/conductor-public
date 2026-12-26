@@ -8,6 +8,9 @@
 //   node scripts/public-release.ts --push     and push the branch and the tag
 //   node scripts/public-release.ts --push --npm   and publish the package to npm
 //
+// When the public repository already has the version with main's same tree,
+// --push --npm publishes it to npm again: a publish that failed after the push.
+//
 // It fails, naming file and line, when the exported tree carries a name of
 // `.private-names`. It never creates the public repository.
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
@@ -100,6 +103,14 @@ const identityEnv = (): NodeJS.ProcessEnv => ({
   GIT_COMMITTER_EMAIL: RELEASE_IDENTITY.email,
 });
 
+/** Publishes to npm the package of `ref`, checked out in `clone`. */
+const publish = async (clone: string, ref: string, tag: string): Promise<void> => {
+  await git(clone, ['checkout', '--quiet', '--force', ref]);
+  await runShown('pnpm', ['install', '--frozen-lockfile'], clone);
+  await runShown('pnpm', ['publish', '--access', 'public'], clone);
+  console.log(`Publicado ${tag} en npm desde ${clone}.`);
+};
+
 const main = async (): Promise<void> => {
   const args = process.argv.slice(2);
   const unknown = args.filter((arg) => arg !== '--push' && arg !== '--npm');
@@ -139,11 +150,7 @@ const main = async (): Promise<void> => {
   const url = await publicRepoUrl();
   const clone = join(work, 'public');
   await run('git', ['clone', '--quiet', '--no-checkout', url, clone]);
-  if (await git(clone, ['tag', '--list', tag])) {
-    throw new ScriptError(
-      `${PUBLIC_REPO} ya tiene ${tag}: sube la versión de package.json en ${SOURCE}.`,
-    );
-  }
+  const tagged = Boolean(await git(clone, ['tag', '--list', tag]));
   const parent = await git(clone, [
     'rev-parse',
     '--quiet',
@@ -160,6 +167,19 @@ const main = async (): Promise<void> => {
     env,
   );
   const treeId = await git(clone, ['write-tree'], env);
+  if (tagged) {
+    // A version pushed whose npm publish failed: --npm publishes it again,
+    // as long as main's tree is still the tree the tag holds.
+    const taggedTree = await git(clone, ['rev-parse', `${tag}^{tree}`]);
+    if (!npm || taggedTree !== treeId) {
+      throw new ScriptError(
+        `${PUBLIC_REPO} ya tiene ${tag}: sube la versión de package.json en ${SOURCE}.`,
+      );
+    }
+    console.log(`${PUBLIC_REPO} ya tiene ${tag} con este mismo árbol: solo lo publico en npm.`);
+    await publish(clone, tag, tag);
+    return;
+  }
   const commit = await git(
     clone,
     ['commit-tree', treeId, ...(parent ? ['-p', parent] : []), '-m', `release: ${tag}`],
@@ -184,10 +204,7 @@ const main = async (): Promise<void> => {
   console.log(`Subidos ${PUBLIC_BRANCH} y ${tag} a ${PUBLIC_REPO}.`);
   if (!npm) return;
 
-  await git(clone, ['checkout', '--quiet', '--force', PUBLIC_BRANCH]);
-  await runShown('pnpm', ['install', '--frozen-lockfile'], clone);
-  await runShown('pnpm', ['publish', '--access', 'public'], clone);
-  console.log(`Publicado ${tag} en npm desde ${clone}.`);
+  await publish(clone, PUBLIC_BRANCH, tag);
 };
 
 runMain(main);

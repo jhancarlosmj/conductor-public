@@ -300,6 +300,34 @@ describe('public-release', () => {
     expect(await git(checkout, 'status', '--porcelain')).toBe('');
   });
 
+  it('with --npm, publishes again a version pushed whose publish failed, pushing nothing', async () => {
+    const at = await place();
+    expect((await release(at, '--push')).code).toBe(0);
+    const before = await refsOf(at);
+    const ran = await release(at, '--push', '--npm');
+    expect(ran.code, ran.output).toBe(0);
+    expect(await refsOf(at)).toBe(before);
+    const pnpm = (await calls(at)).filter((line) => line.startsWith('pnpm '));
+    expect(pnpm.map((line) => line.replace(/ in .*/, ''))).toEqual([
+      'pnpm install --frozen-lockfile',
+      'pnpm publish --access public',
+    ]);
+    const checkout = /in (.*)$/.exec(pnpm[1] ?? '')?.[1] ?? '';
+    expect(await git(checkout, 'rev-parse', 'HEAD')).toBe(
+      await git(at.bare, 'rev-parse', 'v1.2.3^{commit}'),
+    );
+  });
+
+  it('with --npm, refuses a version the public repository has with another tree', async () => {
+    const at = await place();
+    expect((await release(at, '--push')).code).toBe(0);
+    await commitOnMain(at, { 'docs/later.md': 'later\n' });
+    const ran = await release(at, '--push', '--npm');
+    expect(ran.code).not.toBe(0);
+    expect(ran.output).toContain('ya tiene v1.2.3');
+    expect((await calls(at)).filter((line) => line.startsWith('pnpm '))).toEqual([]);
+  });
+
   it('refuses --npm without --push', async () => {
     const at = await place();
     const ran = await release(at, '--npm');
