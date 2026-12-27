@@ -4,6 +4,7 @@
 // clone, made from the trusted clone and checked out, its .sandcastle emptied
 // and given the Claude token or not (site-copies.ts); the ignored files,
 // checked before any copy; the git paths no sandbox may write; a store copy;
+// a copy of the toolchains, for the roles that get one (toolchains.ts);
 // the sandbox on the clone's own checkout (site-sandbox.ts); and, as the run
 // ends, the sandbox closed within its time and everything made for it
 // removed, also when any step fails midway. The role alone decides what the
@@ -29,6 +30,7 @@ import { FileSandboxRuns, type SandboxRuns } from './sandbox-runs.ts';
 import { protectedGitPaths } from './sandbox-git.ts';
 import { assertAgentToken } from './agent-token.ts';
 import type { SiteCopies } from './site-copies.ts';
+import type { SandboxToolchains, ToolchainCopies } from './toolchains.ts';
 import {
   isAgentRequest,
   roleCopyOf,
@@ -96,6 +98,8 @@ export interface RunSiteOpener {
 export interface SiteProviderOptions {
   readonly variables: ServiceVariables;
   readonly store?: SandboxStore;
+  /** The run's own copy of the project's toolchains, for a role that gets one. */
+  readonly toolchains?: SandboxToolchains;
   readonly gitPaths: readonly MountConfig[];
   readonly mounts: readonly MountConfig[];
 }
@@ -111,6 +115,8 @@ export interface RunSitesOptions {
   readonly agentClones?: AgentClones;
   /** The project's ignored files, when it names any. */
   readonly ignoredFiles?: IgnoredFiles | null;
+  /** What gives each run a copy of the project's toolchains, when it names any. */
+  readonly toolchains?: ToolchainCopies | null;
   /** The sandbox's provider; by default seatbelt() as siteSandbox makes it. */
   readonly provider?: (options: SiteProviderOptions) => SandboxProvider;
   /** Starts the sandbox on the clone's own checkout; by default Sandcastle's createSandbox() with head. */
@@ -162,6 +168,7 @@ export class RunSites implements RunSiteOpener {
   private readonly stores: StoreCopies;
   private readonly agentClones: AgentClones | undefined;
   private readonly ignoredFiles: IgnoredFiles | null;
+  private readonly toolchains: ToolchainCopies | null;
   private readonly provider: (options: SiteProviderOptions) => SandboxProvider;
   private readonly createSandbox: (cwd: string, provider: SandboxProvider) => Promise<Sandbox>;
   private readonly gitPaths: typeof protectedGitPaths;
@@ -179,8 +186,14 @@ export class RunSites implements RunSiteOpener {
     stores,
     agentClones,
     ignoredFiles = null,
-    provider = ({ variables, store, gitPaths, mounts }) =>
-      siteSandbox(variables, { ...(store ? { store } : {}), gitPaths, mounts }),
+    toolchains = null,
+    provider = ({ variables, store, toolchains: copy, gitPaths, mounts }) =>
+      siteSandbox(variables, {
+        ...(store ? { store } : {}),
+        ...(copy ? { toolchains: copy } : {}),
+        gitPaths,
+        mounts,
+      }),
     // The typings of 0.20.0 tell no provider from an isolated one, which head
     // refuses, so every provider reads as never there; seatbelt() is not one.
     createSandbox = (cwd, sandbox) =>
@@ -202,6 +215,7 @@ export class RunSites implements RunSiteOpener {
     this.stores = stores;
     this.agentClones = agentClones;
     this.ignoredFiles = ignoredFiles;
+    this.toolchains = toolchains;
     this.provider = provider;
     this.createSandbox = createSandbox;
     this.gitPaths = gitPaths;
@@ -246,9 +260,10 @@ export class RunSites implements RunSiteOpener {
       if (fatal !== undefined) throw fatal;
     };
     try {
-      // A missing token or ignored path spends no clone, store or sandbox.
+      // A missing token, ignored path or toolchain spends no clone, store or sandbox.
       if (site.token) await this.assertToken(this.clonePath);
       if (site.ignoredFiles) await this.ignoredFiles?.check();
+      if (site.toolchains) await this.toolchains?.check();
       const clone = await this.cloneFor(request, undo);
       if (site.ignoredFiles) await this.ignoredFiles?.copyInto(clone.path, clone.sha);
       const file = site.file?.(request);
@@ -260,6 +275,7 @@ export class RunSites implements RunSiteOpener {
         ...(clone.sandboxPath === clone.path ? {} : { mountedAt: join(clone.sandboxPath, '.git') }),
       });
       const store = await this.storeFor(request, clone.base, undo);
+      const toolchains = site.toolchains ? await this.toolchainsFor(undo) : undefined;
       // The host's work on the agent's clone is done where no sandbox may
       // write; it moves where its sandbox may only now (run-clones.ts), before
       // the provider, as seatbelt() checks its mounts exist as it is made.
@@ -270,6 +286,7 @@ export class RunSites implements RunSiteOpener {
       const provider = this.provider({
         variables: site.variables && 'variables' in request ? (request.variables ?? {}) : {},
         ...(store ? { store } : {}),
+        ...(toolchains ? { toolchains } : {}),
         gitPaths,
         mounts: site.mountsOf(request),
       });
@@ -383,6 +400,17 @@ export class RunSites implements RunSiteOpener {
     const copy = await this.copies.copy(request.role, sha, branch);
     undo.push({ what: `removing the copy ${copy.path}`, run: () => copy.remove() });
     return { path: copy.path, sandboxPath: copy.path, sha, base: copy.base };
+  }
+
+  /**
+   * The run's own copy of the project's toolchains, removed as the site
+   * closes; none for a project that names none.
+   */
+  private async toolchainsFor(undo: Undo[]): Promise<SandboxToolchains | undefined> {
+    if (!this.toolchains) return undefined;
+    const copy = await this.toolchains.copy();
+    undo.push({ what: `removing the toolchain copy ${copy.folder}`, run: () => copy.remove() });
+    return { folder: copy.folder, path: copy.path };
   }
 
   /**

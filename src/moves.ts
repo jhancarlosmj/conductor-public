@@ -13,6 +13,7 @@ import type { ProjectConfig } from './config.ts';
 import { IgnoredFileError } from './ignored-files.ts';
 import { callFor, unmentioned } from './mentions.ts';
 import { ServiceStartError } from './serviced-runner.ts';
+import { ToolchainError } from './toolchains.ts';
 import type { TriageReport } from './triage.ts';
 import { canTransition, describeState, type LabelledState, type TicketState } from './ticket.ts';
 import { checkSameState, checkStillOpen, type Tracker, type Untouched } from './tracker.ts';
@@ -174,14 +175,17 @@ export const describeError = (error: unknown): string => {
 
 /**
  * The comment line for a run that failed: its services, the ignored files it
- * did not get (jhancarlosmj/conductor#4), or the sandbox itself.
+ * did not get (jhancarlosmj/conductor#4), the toolchains it could not have a
+ * copy of (jhancarlosmj/conductor#82), or the sandbox itself.
  */
 export const runFailure = (who: string, error: unknown): string =>
   error instanceof ServiceStartError
     ? `No pude arrancar los servicios de la ejecución, así que no la lancé: ${describeError(error)}`
     : error instanceof IgnoredFileError
       ? `No pude copiar \`${error.path.replaceAll(homedir(), '~')}\` de los ficheros ignorados al clon de la ejecución, así que no lancé la ejecución: ${describeError(error)}`
-      : `${who} no pudo terminar: ${describeError(error)}`;
+      : error instanceof ToolchainError
+        ? `No pude copiar las herramientas de \`toolchains\` para la ejecución, así que no la lancé (\`conductor doctor\` dice por qué): ${describeError(error)}`
+        : `${who} no pudo terminar: ${describeError(error)}`;
 
 export const shortSha = (sha: string) => sha.slice(0, 12);
 

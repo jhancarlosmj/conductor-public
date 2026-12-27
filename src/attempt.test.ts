@@ -23,6 +23,7 @@ import type { Repository } from './repository.ts';
 import { TicketMoves } from './moves.ts';
 import { COMPLETION_SIGNAL } from './prompt.ts';
 import { IgnoredFileError } from './ignored-files.ts';
+import { ToolchainError } from './toolchains.ts';
 import { ServicedRunner } from './serviced-runner.ts';
 import { MemoryTracker } from './trackers/memory.ts';
 import type { AnswerComment } from './question.ts';
@@ -502,6 +503,21 @@ describe('a project whose ignored files cannot be copied (jhancarlosmj/conductor
 
     expect(comments().at(-1)).toBe(
       `${CALL}No pude copiar \`prototype\` de los ficheros ignorados al clon de la ejecución, así que no lancé la ejecución: prototype is missing from the folder the ignored files come from: no run starts without it`,
+    );
+    expect(await journal.read(5)).toBeNull();
+  });
+});
+
+describe('a project whose toolchains cannot be copied (jhancarlosmj/conductor#82)', () => {
+  it('moves the ticket to needs-decision naming the folder, with no attempt run', async () => {
+    runner.onRun = () => {
+      throw new ToolchainError([{ kind: 'missing', folder: `${homedir()}/sdk/flutter` }]);
+    };
+
+    expect(await run({ kind: 'launch' })).toEqual({ ticket: 5, state: 'needs-decision' });
+
+    expect(comments().at(-1)).toBe(
+      `${CALL}No pude copiar las herramientas de \`toolchains\` para la ejecución, así que no la lancé (\`conductor doctor\` dice por qué): the toolchain ~/sdk/flutter does not exist: run conductor doctor`,
     );
     expect(await journal.read(5)).toBeNull();
   });

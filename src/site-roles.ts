@@ -174,6 +174,8 @@ export interface SiteRole<
   readonly token: boolean;
   readonly ignoredFiles: boolean;
   readonly variables: boolean;
+  /** Whether the sandbox gets a copy of the project's toolchains of its own (jhancarlosmj/conductor#82). */
+  readonly toolchains: boolean;
   readonly store: RoleStore<Q>;
   /** The copy the site works in; null for the agent, which works in its ticket's own clone. */
   readonly copy: C;
@@ -209,6 +211,7 @@ export const SITE_ROLES: {
     token: true,
     ignoredFiles: true,
     variables: true,
+    toolchains: true,
     store: { kind: 'copy' },
     copy: null,
     mountsOf: () => [],
@@ -218,6 +221,7 @@ export const SITE_ROLES: {
     token: true,
     ignoredFiles: true,
     variables: true,
+    toolchains: true,
     store: { kind: 'copy' },
     copy: {
       root: reviewCopiesDir,
@@ -231,6 +235,7 @@ export const SITE_ROLES: {
     token: true,
     ignoredFiles: false,
     variables: false,
+    toolchains: false,
     store: { kind: 'none' },
     copy: {
       root: triageCopiesDir,
@@ -244,6 +249,7 @@ export const SITE_ROLES: {
     token: false,
     ignoredFiles: true,
     variables: true,
+    toolchains: true,
     store: { kind: 'copy', base: ({ base }) => base },
     copy: {
       root: walkCopiesDir,
@@ -260,6 +266,7 @@ export const SITE_ROLES: {
     token: false,
     ignoredFiles: false,
     variables: false,
+    toolchains: false,
     store: { kind: 'copy', base: ({ base }) => base },
     copy: {
       root: walkCopiesDir,
@@ -277,6 +284,7 @@ export const SITE_ROLES: {
     token: false,
     ignoredFiles: false,
     variables: false,
+    toolchains: false,
     store: { kind: 'filled', of: ({ store }) => store },
     copy: {
       root: pnpmCopiesDir,
@@ -290,6 +298,7 @@ export const SITE_ROLES: {
     token: false,
     ignoredFiles: false,
     variables: false,
+    toolchains: false,
     store: { kind: 'none' },
     copy: {
       root: pnpmCopiesDir,

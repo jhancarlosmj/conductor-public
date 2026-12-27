@@ -18,6 +18,7 @@ import { assertAgentToken, TOKEN_KEY } from './agent-token.ts';
 import type { SiteCopies } from './site-copies.ts';
 import { SITE_ROLES, type ReviewerSiteRequest, type RunSiteRequest } from './site-roles.ts';
 import { StrayKills } from './stray-processes.ts';
+import type { ToolchainCopies } from './toolchains.ts';
 import { testFolder } from '../test/sandbox-folder.ts';
 
 const SHA = 'a'.repeat(40);
@@ -947,6 +948,98 @@ describe('RunSites', () => {
     await expect(site.close()).resolves.toBeUndefined();
   });
 
+  describe('with toolchains (jhancarlosmj/conductor#82)', () => {
+    /** The roles whose sandbox gets a copy of the toolchains of its own. */
+    const GETS = ['agent', 'reviewer', 'walk-stack'];
+    const COPY = { folder: '/toolchains/runs/1-ab', path: ['/toolchains/runs/1-ab/0/flutter/bin'] };
+
+    /** The project's toolchains, each step written down in `events`, the one named `failing` throwing. */
+    const recordingToolchains = (events: string[], failing?: string): ToolchainCopies => {
+      const step = async (name: string) => {
+        events.push(name);
+        if (name === failing) throw new Error(`${name} failed`);
+      };
+      return {
+        check: () => step('toolchains checked'),
+        copy: async () => {
+          await step('toolchains copied');
+          return { ...COPY, remove: () => step('toolchains removed') };
+        },
+      };
+    };
+
+    it.each(ROLES.map((role) => [role.request.role, role] as const))(
+      'gives the %s site a copy of its own only when its role gets one, removed once its sandbox is closed',
+      async (name, role) => {
+        const events: string[] = [];
+        const { options, provided } = recordingSteps(events, undefined);
+        const sites = new RunSites({
+          clonePath: await projectClone(),
+          ...options,
+          toolchains: recordingToolchains(events),
+        });
+
+        const site = await sites.open(role.request);
+        await site.close();
+
+        const gets = GETS.includes(name);
+        expect(SITE_ROLES[name].toolchains).toBe(gets);
+        expect(provided[0]?.toolchains).toEqual(gets ? COPY : undefined);
+        expect(events.filter((event) => event.startsWith('toolchains'))).toEqual(
+          gets ? ['toolchains checked', 'toolchains copied', 'toolchains removed'] : [],
+        );
+        if (!gets) return;
+        // Checked before anything is made, copied after the store, removed after the sandbox closed.
+        const at = (event: string) => events.indexOf(event);
+        const made = events.filter(
+          (event) => event.startsWith('copy made') || event.startsWith('clone of'),
+        );
+        expect(at('toolchains checked')).toBeLessThan(at(made[0] ?? ''));
+        const store = events.find((event) => event.startsWith('store copied')) ?? '';
+        expect(at('toolchains copied')).toBeGreaterThan(at(store));
+        expect(at('toolchains removed')).toBeGreaterThan(at('sandbox closed'));
+      },
+    );
+
+    it.each(GETS)(
+      'opens no %s site, and makes nothing for it, when a toolchain cannot be copied',
+      async (name) => {
+        const events: string[] = [];
+        const { options, provided } = recordingSteps(events, undefined);
+        const role = ROLES.find(({ request }) => request.role === name)!;
+        const sites = new RunSites({
+          clonePath: await projectClone(),
+          ...options,
+          toolchains: recordingToolchains(events, 'toolchains checked'),
+        });
+
+        await expect(sites.open(role.request)).rejects.toThrow('toolchains checked failed');
+
+        expect(events.at(-1)).toBe('toolchains checked');
+        expect(events.filter((event) => /copy|clone|store|sandbox/.test(event))).toEqual([]);
+        expect(provided).toEqual([]);
+      },
+    );
+
+    it('undoes the clone and the store when the copy of the toolchains fails, and starts no sandbox', async () => {
+      const events: string[] = [];
+      const { options, provided } = recordingSteps(events, undefined);
+      const sites = new RunSites({
+        clonePath: await projectClone(),
+        ...options,
+        toolchains: recordingToolchains(events, 'toolchains copied'),
+      });
+
+      await expect(sites.open(REVIEWER.request)).rejects.toThrow('toolchains copied failed');
+
+      expect(events.slice(events.indexOf('toolchains copied') + 1)).toEqual([
+        'store removed',
+        'copy removed',
+      ]);
+      expect(provided).toEqual([]);
+    });
+  });
+
   it('decides what each role gets in one table', () => {
     const grants = Object.fromEntries(
       Object.entries(SITE_ROLES).map(([role, site]) => [
@@ -956,17 +1049,44 @@ describe('RunSites', () => {
           ignoredFiles: site.ignoredFiles,
           store: site.store.kind,
           variables: site.variables,
+          toolchains: site.toolchains,
         },
       ]),
     );
+    const none = { toolchains: false };
+    const toolchains = { toolchains: true };
     expect(grants).toEqual({
-      agent: { token: true, ignoredFiles: true, store: 'copy', variables: true },
-      reviewer: { token: true, ignoredFiles: true, store: 'copy', variables: true },
-      triage: { token: true, ignoredFiles: false, store: 'none', variables: false },
-      'walk-stack': { token: false, ignoredFiles: true, store: 'copy', variables: true },
-      'walk-harness': { token: false, ignoredFiles: false, store: 'copy', variables: false },
-      'store-fill': { token: false, ignoredFiles: false, store: 'filled', variables: false },
-      'hooks-check': { token: false, ignoredFiles: false, store: 'none', variables: false },
+      agent: { token: true, ignoredFiles: true, store: 'copy', variables: true, ...toolchains },
+      reviewer: { token: true, ignoredFiles: true, store: 'copy', variables: true, ...toolchains },
+      triage: { token: true, ignoredFiles: false, store: 'none', variables: false, ...none },
+      'walk-stack': {
+        token: false,
+        ignoredFiles: true,
+        store: 'copy',
+        variables: true,
+        ...toolchains,
+      },
+      'walk-harness': {
+        token: false,
+        ignoredFiles: false,
+        store: 'copy',
+        variables: false,
+        ...none,
+      },
+      'store-fill': {
+        token: false,
+        ignoredFiles: false,
+        store: 'filled',
+        variables: false,
+        ...none,
+      },
+      'hooks-check': {
+        token: false,
+        ignoredFiles: false,
+        store: 'none',
+        variables: false,
+        ...none,
+      },
     });
   });
 });

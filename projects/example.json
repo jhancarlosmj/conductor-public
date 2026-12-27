@@ -22,6 +22,7 @@
   "gitHooksInstall": ["node", "tooling/git-hooks/install.ts"],
   "ignoredFiles": ["prototype"],
   "ignoredFilesFrom": "/absolute/path/to/a/checkout/that/holds/them",
+  "toolchains": [{ "folder": "/opt/homebrew/share/flutter", "path": ["bin"] }],
   "agent": {
     "model": "claude-opus-5-5",
     "effort": "high"

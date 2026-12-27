@@ -79,6 +79,13 @@ export interface ProjectConfig {
    */
   readonly ignoredFilesFrom?: string;
   /**
+   * Folders of tools on the host whose commands write inside their own
+   * installation, such as Flutter's (jhancarlosmj/conductor#82, CONTEXT.md
+   * «Toolchain»): the agent, each reviewer and the walk's stack get a copy of
+   * their own, writable and first on their PATH, removed when the run ends.
+   */
+  readonly toolchains?: readonly ToolchainConfig[];
+  /**
    * How the project proves its screens: a walk file the agent commits, which
    * the Conductor runs with the base's harness before any reviewer
    * (jhancarlosmj/conductor#8, ADR 0008).
@@ -90,6 +97,14 @@ export interface ProjectConfig {
    * (jhancarlosmj/conductor#47). Left out, it never reads the minutes.
    */
   readonly actionsMinutes?: ActionsMinutesConfig;
+}
+
+/** A folder of tools on the host that each run gets a copy of (jhancarlosmj/conductor#82). */
+export interface ToolchainConfig {
+  /** The folder on the host, absolute, on the same volume as the clone. */
+  readonly folder: string;
+  /** Its folders that go first on the run's PATH, in order, relative to `folder`. */
+  readonly path: readonly string[];
 }
 
 /**
@@ -304,6 +319,8 @@ export const parseConfig = (raw: unknown, home: string = homedir()): ProjectConf
   }
 
   const ignored = parseIgnoredFiles(raw, clonePath);
+  const toolchains =
+    raw['toolchains'] === undefined ? undefined : parseToolchains(raw['toolchains'], clonePath);
   const screenWalk =
     raw['screenWalk'] === undefined ? undefined : parseScreenWalk(object(raw, 'screenWalk'));
 
@@ -351,6 +368,7 @@ export const parseConfig = (raw: unknown, home: string = homedir()): ProjectConf
     ...(services ? { services } : {}),
     ...(gitHooksInstall === undefined ? {} : { gitHooksInstall: gitHooksInstall as string[] }),
     ...ignored,
+    ...(toolchains ? { toolchains } : {}),
     ...(screenWalk ? { screenWalk } : {}),
     ...(actionsMinutes ? { actionsMinutes } : {}),
   };
@@ -665,6 +683,45 @@ const parseIgnoredFiles = (
     throw new ConfigError('ignoredFilesFrom must be a folder of its own, outside clonePath');
   }
   return { ignoredFiles: paths as string[], ignoredFilesFrom: from };
+};
+
+/**
+ * `toolchains`: each a folder of the host, absolute, outside the clone and
+ * holding none of it, since a sandbox writes the clone and the copies live
+ * under it, and the folders of it that go first on the PATH. No path holds a
+ * colon, which would split the PATH. Whether each folder is there, and on
+ * the clone's volume, is for the doctor and the copy to check (toolchains.ts):
+ * the host may change after the JSON loads.
+ */
+const parseToolchains = (raw: unknown, clonePath: string): ToolchainConfig[] => {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    throw new ConfigError('toolchains must be a non-empty list of { "folder", "path" }');
+  }
+  const folders = new Set<string>();
+  return raw.map((entry: unknown, index) => {
+    const where = `toolchains[${index}].`;
+    if (!isObject(entry)) throw new ConfigError(`toolchains[${index}] must be an object`);
+    const folder = text(entry, 'folder', where);
+    if (!isAbsolute(folder)) throw new ConfigError(`${where}folder must be an absolute path`);
+    if (folder.includes(':')) throw new ConfigError(`${where}folder may not hold a colon`);
+    const own = resolve(folder);
+    if (isWithin(own, resolve(clonePath)) || isWithin(resolve(clonePath), own)) {
+      throw new ConfigError(`${where}folder must be a folder of its own, outside clonePath`);
+    }
+    if (folders.has(own)) throw new ConfigError(`${where}folder ${folder} is given twice`);
+    folders.add(own);
+    const path = entry['path'];
+    if (
+      !Array.isArray(path) ||
+      path.length === 0 ||
+      !path.every((dir) => typeof dir === 'string' && isRepoPath(dir) && !dir.includes(':'))
+    ) {
+      throw new ConfigError(
+        `${where}path must be a non-empty list of folders inside folder, such as "bin"`,
+      );
+    }
+    return { folder, path: path as string[] };
+  });
 };
 
 const parseWiki = (wiki: Json): WikiConfig => {

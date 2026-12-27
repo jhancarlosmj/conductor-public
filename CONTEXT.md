@@ -138,7 +138,7 @@ A tick run with `--dry-run`, which its output calls a «tick en seco»: it lists
 _Avoid_: simulation, preview, test tick
 
 **Doctor**:
-The command that checks, in order, what a project needs to tick: its JSON, its clone and trusted clone, its Claude token, its labels and pinned issue, Docker when it has run services, its launchd job and a dry run. Each check that fails comes with the command that fixes it, and any failure makes it exit with an error, so `init` ends with it. A launchd job written but not loaded is a note, not a failure, as is a label of the project GitHub has under other capitals, which the note names.
+The command that checks, in order, what a project needs to tick: its JSON, its clone and trusted clone, its Claude token, the folders of its toolchains when it names any, there and on the clone's volume, its labels and pinned issue, Docker when it has run services, its launchd job and a dry run. Each check that fails comes with the command that fixes it, and any failure makes it exit with an error, so `init` ends with it. A launchd job written but not loaded is a note, not a failure, as is a label of the project GitHub has under other capitals, which the note names.
 _Avoid_: health check, diagnose, lint
 
 **Broken configuration**:

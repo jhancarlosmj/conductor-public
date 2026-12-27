@@ -22,6 +22,7 @@ export const HOST_TESTS = [
   'src/screen-walk.test.ts',
   'src/site-copies.test.ts',
   'src/stray-processes.test.ts',
+  'src/toolchain-copies.test.ts',
   'src/walk-install.test.ts',
   'test/test-repo-lock.test.ts',
   'test/without-orca.test.ts',

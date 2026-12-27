@@ -188,6 +188,43 @@ describe('parseConfig', () => {
     );
   });
 
+  it("reads the project's toolchains, and leaves them out when it gives none (jhancarlosmj/conductor#82)", () => {
+    const toolchains = [
+      { folder: '/opt/homebrew/share/flutter', path: ['bin'] },
+      { folder: '/opt/tools/other', path: ['bin', 'libexec/bin'] },
+    ];
+    expect(parseConfig({ ...valid, toolchains }).toolchains).toEqual(toolchains);
+    expect(parseConfig(valid)).not.toHaveProperty('toolchains');
+  });
+
+  it.each([
+    ['no list', { folder: '/opt/flutter', path: ['bin'] }, 'toolchains must be a non-empty list'],
+    ['an empty list', [], 'toolchains must be a non-empty list'],
+    ['an entry that is no object', ['/opt/flutter'], 'toolchains\\[0\\] must be an object'],
+    ['no folder', [{ path: ['bin'] }], 'toolchains\\[0\\]\\.folder must be a non-empty string'],
+    ['a relative folder', [{ folder: 'opt/flutter', path: ['bin'] }], 'an absolute path'],
+    ['a folder with a colon', [{ folder: '/opt/a:b', path: ['bin'] }], 'may not hold a colon'],
+    ["the project's clone", [{ folder: '/clones/demo', path: ['bin'] }], 'outside clonePath'],
+    ['a folder inside the clone', [{ folder: '/clones/demo/sdk', path: ['bin'] }], 'outside'],
+    ['a folder holding the clone', [{ folder: '/clones', path: ['bin'] }], 'outside clonePath'],
+    [
+      'a folder given twice',
+      [
+        { folder: '/opt/flutter', path: ['bin'] },
+        { folder: '/opt/flutter/', path: ['bin'] },
+      ],
+      'given twice',
+    ],
+    ['no path', [{ folder: '/opt/flutter' }], 'path must be a non-empty list'],
+    ['an empty path', [{ folder: '/opt/flutter', path: [] }], 'path must be a non-empty list'],
+    ['a path outside the folder', [{ folder: '/opt/flutter', path: ['../bin'] }], 'path must'],
+    ['an absolute path', [{ folder: '/opt/flutter', path: ['/usr/bin'] }], 'path must'],
+    ['the folder itself', [{ folder: '/opt/flutter', path: ['.'] }], 'path must'],
+    ['a path with a colon', [{ folder: '/opt/flutter', path: ['a:b'] }], 'path must'],
+  ])('refuses toolchains with %s', (_, toolchains, message) => {
+    expect(() => parseConfig({ ...valid, toolchains })).toThrow(new RegExp(message));
+  });
+
   it('refuses ignored files without the folder they come from', () => {
     expect(() => parseConfig({ ...valid, ignoredFiles: ['prototype'] })).toThrow(
       'ignoredFiles needs ignoredFilesFrom',

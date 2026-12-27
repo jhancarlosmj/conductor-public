@@ -34,10 +34,12 @@ neither where a new clone starts nor what is reviewed
 Every run, the agent's, each reviewer's, the walk's and the store's fill, opens
 a run site of its role (`src/run-site.ts`, as `src/site-roles.ts` says for each
 role): its clone, a copy of the trusted clone (`src/site-copies.ts`), its store
-copy, its token if its role gets one, and a sandbox on the clone's own checkout
-(Sandcastle's `createSandbox()` with the `head` strategy), so Sandcastle makes
-no worktree, and nothing one agent plants in its clone's `.git` reaches another
-run or a decision of the host (ADR 0006).
+copy, a copy of the project's toolchains for the agent, a reviewer or the
+walk's stack when the project names any (`src/toolchains.ts`, see
+[Toolchains](configuration.md#toolchains)), its token if its role gets one, and a
+sandbox on the clone's own checkout (Sandcastle's `createSandbox()` with the
+`head` strategy), so Sandcastle makes no worktree, and nothing one agent plants
+in its clone's `.git` reaches another run or a decision of the host (ADR 0006).
 
 As its sandbox starts, the site declares the sandbox run in
 `.sandcastle/sandbox-runs/`, which no sandbox mounts: the ticket, the role, the

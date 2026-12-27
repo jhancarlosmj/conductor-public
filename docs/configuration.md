@@ -203,6 +203,53 @@ absolute path of the home folder that holds the main checkout:
   "ignoredFilesFrom": "<home>/projects/webapp",
 ```
 
+## Toolchains
+
+`toolchains` is optional: a list of folders of tools on the host whose commands
+write inside their own installation, such as Flutter's, which writes
+`bin/cache/engine.stamp` on every command, `flutter --version` and
+`dart --version` included (jhancarlosmj/conductor#82). Seatbelt lets a sandbox
+read `/opt` but not write it, so without a copy each of those commands exits
+with 1. Each entry is `{ "folder", "path" }`:
+
+- `folder` is an absolute path on the host, outside `clonePath` and not holding
+  it. A link, as Homebrew makes, is followed.
+- `path` lists the folders inside it, such as `["bin"]`, that go at the start of
+  the `PATH`, in that order, before those of any later entry.
+
+```json
+  "toolchains": [{ "folder": "/opt/homebrew/share/flutter", "path": ["bin"] }],
+```
+
+The agent, each reviewer and the walk's stack get a copy of their own, made
+with `clonefile(2)` under `.sandcastle/toolchains` of the project's clone,
+writable, and removed when the run ends. The walk's harness, the triage, the
+store's fill and the check of the git hooks get none. A copy of Flutter's 3.8
+GB takes a fraction of a second, since APFS copies no byte, and its removal a
+few seconds. What a run writes in its copy reaches neither the host's folder
+nor another run's copy. A copy a dead tick left is removed by the next copy,
+as the store's copies are.
+
+Sandcastle puts the host's `PATH` over the one a sandbox is given, so the
+Conductor writes the copy's folders in front of every command the sandbox runs.
+A login shell, `zsh -lc`, `bash -lc` or `sh -lc`, runs `/etc/zprofile` or
+`/etc/profile` first, which put `/opt/homebrew/bin`, and the host's Flutter,
+first again. So before anything runs, the Conductor also writes `.zprofile`,
+`.bash_profile` and `.profile` in the sandbox's home, each putting the copy
+first once more. They are not protected from the agent: they only change its
+own shells, and go with the sandbox. `command -v flutter` names the copy in
+every one of those shells.
+
+`clonefile(2)` clones only within one volume. `conductor doctor` fails when a
+folder or a folder of its `path` does not exist, or when the folder is on
+another volume than `clonePath`. Each run checks the same before it makes
+anything; when the check fails, no agent or reviewer starts, and the ticket goes
+to `needs-decision` with a comment that names the folder. A project without
+`toolchains` gets no copy, no profile files and no doctor check.
+
+Pub's cache of packages (`PUB_CACHE`) is not part of a toolchain: each run
+downloads its packages into its own home.
+
 ## The walk of the screens
 
 `screenWalk` is optional: the walk of a ticket's screens, which the Conductor

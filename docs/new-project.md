@@ -53,7 +53,10 @@ already exists, does only what was left.
    a cut leaves no half clone, adds `/.sandcastle/` to the clone's
    `.git/info/exclude`, and makes the trusted clone as a tick makes it, with
    the first fetch of the base. A clone of another origin at `clonePath`
-   stops it.
+   stops it. It clones by the protocol `gh auth login` set. Over SSH, on a Mac
+   that has never connected to github.com, it asks to add the host keys GitHub
+   publishes (`gh api meta`) to `~/.ssh/known_hosts`; without a «sí» it stops.
+   A host key that differs from the known one stops it with no question.
 4. When the base has no policy at `policyPath`, as GitHub holds it now, and
    no pull request from the branch `conductor/starter-policy` is open, it
    proposes the starter policy: `.conductor/policy.json`, which protects
@@ -97,7 +100,7 @@ already exists, does only what was left.
 
 `--projects-dir` and `--launch-agents` name other folders for the JSON and the
 plist, as the tests do. What `init` leaves out (`services`, `screenWalk`,
-`gitHooksInstall`, `ignoredFiles`, `wiki`) goes in the JSON by hand, as
+`gitHooksInstall`, `ignoredFiles`, `toolchains`, `wiki`) goes in the JSON by hand, as
 [Configuration](configuration.md) describes, before the first tick.
 
 ## Doctor
@@ -123,14 +126,21 @@ fixes each thing that fails:
    A trusted clone missing alone is a note: a tick's first fetch makes it.
 3. `.sandcastle/.env` holds a Claude token, with mode 0600. The doctor never
    prints the token.
-4. The repository has every label of the Conductor's list (`src/labels.ts`),
+4. For a project with `toolchains`, each `folder` exists and is a folder,
+   each folder its `path` names is one inside it, and the folder, its links
+   followed, is on the same volume as `clonePath`, since `clonefile(2)`
+   copies only within one volume. Each one that is not is named, and the fix
+   says to install what is missing or correct `toolchains` in the JSON. A
+   project without `toolchains` has no such check
+   ([Toolchains](configuration.md#toolchains)).
+5. The repository has every label of the Conductor's list (`src/labels.ts`),
    and the pinned issue of the JSON is open and pinned. A closed one is
    reopened; one that does not exist is created anew and its number goes in
    `pinnedIssue`. A label the repository has under other capitals, such as
    `Ready-For-Agent` for `ready-for-agent`, is not missing: the doctor names
    it in a note, with the `gh label edit` that gives it the configuration's
    name, and init does not create it again. It only reads GitHub.
-5. The GitHub App's key (`githubApp.privateKeyPath`) is a file, not a link,
+6. The GitHub App's key (`githubApp.privateKeyPath`) is a file, not a link,
    of the user the doctor runs as, with mode 0600, under `~/.conductor/`
    wherever the links of its path lead, and outside every clone: the
    project's, its wiki's, and those of every project in
@@ -138,19 +148,19 @@ fixes each thing that fails:
    quoted: the wizard for a missing key, `install` and `mv` for a link,
    `chown`, `chmod 600`, or the `mv` that brings it back to
    `~/.conductor/github-app-<owner>.pem`. The doctor never prints the key.
-6. With that key, signed as RS256 with `node:crypto`, the App gets an
+7. With that key, signed as RS256 with `node:crypto`, the App gets an
    installation token for the repository, found through the API; the token
    is given back at once and never printed. The App must have the
    permissions [the wizard asks for](github-app.md) and not `workflows`. A key GitHub refuses, an App not
    installed on the repository (with the page that installs it), a missing
    permission or `workflows` (with the App's settings page) fails. A key
-   that failed step 5 is neither read nor signed with, and this step fails
+   that failed step 6 is neither read nor signed with, and this step fails
    with its fix. The token goes to `https://api.github.com` and nowhere else;
    no variable changes that.
-7. `trustedAuthors` does not name the App, as `<slug>`, `<slug>[bot]` or
+8. `trustedAuthors` does not name the App, as `<slug>`, `<slug>[bot]` or
    `app/<slug>`: its comments would count as a person's answer. While GitHub
    does not take the key, the App's name is unknown and this is a note.
-8. The base holds the policy at `policyPath`, as GitHub holds it now, and
+9. The base holds the policy at `policyPath`, as GitHub holds it now, and
    `src/policy.ts` loads it. The base branch is read first, since GitHub
    answers 404 alike for a missing file, a missing branch and a repository
    the login may not read: a branch it cannot read fails as unread, not as a
@@ -158,8 +168,8 @@ fixes each thing that fails:
    the doctor fails, and names the open pull request of the starter policy,
    with the `gh pr view` that opens it, or says to run `init`, which proposes
    one.
-9. Docker answers, for a project with `services`, the only part that needs it.
-10. The launchd job is written and runs `conductor tick` on the project's
+10. Docker answers, for a project with `services`, the only part that needs it.
+11. The launchd job is written and runs `conductor tick` on the project's
     JSON, the `conductor` it names is there, and its `PATH` holds `node`,
     `gh`, `git`, `claude` and, for a project with `services`, `docker`; then
     whether launchd has it loaded. A job that runs a checkout's `src/main.ts`,
@@ -170,7 +180,7 @@ fixes each thing that fails:
     so: `src/main.ts`, `src/init.ts` and `src/doctor.ts` run only through
     `conductor`. A job that is not loaded is a note,
     with the `launchctl bootstrap` command that loads it, never a failure.
-11. A dry run (`conductor tick <json> --dry-run`) ends, run as launchd would
+12. A dry run (`conductor tick <json> --dry-run`) ends, run as launchd would
     run it: with the job's `conductor` and its variables, over the few launchd gives
     every job. The doctor shows what it said.
 

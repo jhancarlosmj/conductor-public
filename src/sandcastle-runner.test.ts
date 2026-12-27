@@ -797,6 +797,36 @@ describe('SandcastleRunner with ignored files (jhancarlosmj/conductor#4)', () =>
   });
 });
 
+describe('SandcastleRunner with toolchains (jhancarlosmj/conductor#82)', () => {
+  it('starts no run of the agent, nor of a reviewer, when a toolchain it names cannot be copied', async () => {
+    const events: string[] = [];
+    fakeRun(events);
+    const config = {
+      ...(await projectConfig()),
+      toolchains: [{ folder: '/nowhere/flutter', path: ['bin'] }],
+    };
+    const runner = new SandcastleRunner(config);
+
+    await expect(
+      runner.run({ ticket: 5, branch: 'agent/5-x', prompt: 'Run.' }),
+    ).rejects.toMatchObject({
+      name: 'ToolchainError',
+      problems: [{ kind: 'missing', folder: '/nowhere/flutter' }],
+    });
+    await expect(
+      runner.review({
+        ticket: 5,
+        sha: 'a'.repeat(40),
+        name: 'release',
+        prompt: 'Review it.',
+        reviewer: { model: 'reviewer-model' },
+        output: { tag: 'review', schema: pathReportSchema({ ticket: 5, sha: 'a', reviewer: 'x' }) },
+      }),
+    ).rejects.toMatchObject({ name: 'ToolchainError' });
+    expect(events).toEqual([]);
+  });
+});
+
 describe("SandcastleRunner's abort signal (jhancarlosmj/conductor#66)", () => {
   /** A session that goes on until its signal fires, and then rejects with its reason. */
   const runUntilAborted = (events: string[]) =>

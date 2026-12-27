@@ -40,6 +40,7 @@ import {
   type ProjectConfig,
 } from './config.ts';
 import { appKeyPath, conductorDir, locksDir, tickLogPath, tokenFile } from './host-files.ts';
+import { isUnknownGitHubHost, knownHostsPath, trustGitHubHost } from './github-host-keys.ts';
 import { hostGit, sharedClone } from './host-git.ts';
 import { cliPath } from './install.ts';
 import { DEFAULT_READY_LABEL } from './labels.ts';
@@ -310,8 +311,37 @@ const existingConfig = async (
   return config;
 };
 
+/**
+ * `git clone` of `url` at `path`. When this Mac does not know github.com's SSH
+ * key, it adds GitHub's published ones after a «sí», and clones again.
+ */
+const cloneFrom = async (io: Io, run: Gh, url: string, path: string): Promise<void> => {
+  const clone = () =>
+    hostGit(null, ['clone', '--quiet', url, path], { timeoutMs: 60 * 60_000 }).then(
+      () => undefined,
+    );
+  try {
+    await clone();
+  } catch (error) {
+    if (!isUnknownGitHubHost(url, error)) throw error;
+    io.say('Este Mac no conoce la clave SSH de github.com, y sin ella git no puede clonar.');
+    if (
+      !(await io.ask(
+        `¿Añado a ${knownHostsPath()} las claves que publica GitHub? Escribe «sí» para seguir.`,
+      ))
+    ) {
+      throw new InitError(
+        'sin la clave de github.com no puedo clonar: ejecuta «ssh -T git@github.com», comprueba la huella y acéptala, y vuelve a ejecutar la orden',
+      );
+    }
+    await trustGitHubHost(run);
+    io.say(`- Claves de github.com añadidas a ${knownHostsPath()}.`);
+    await clone();
+  }
+};
+
 /** The project's clone: made from origin when missing, and `.sandcastle/` ignored there. */
-const ensureClone = async (io: Io, clonePath: string, info: RepoInfo): Promise<void> => {
+const ensureClone = async (io: Io, run: Gh, clonePath: string, info: RepoInfo): Promise<void> => {
   if (existsSync(join(clonePath, '.git'))) {
     const origin = (await hostGit(sharedClone(clonePath), ['remote', 'get-url', 'origin'])).trim();
     if (!info.urls.includes(origin)) {
@@ -327,9 +357,7 @@ const ensureClone = async (io: Io, clonePath: string, info: RepoInfo): Promise<v
     await mkdir(dirname(clonePath), { recursive: true });
     await rm(made, { recursive: true, force: true });
     try {
-      await hostGit(null, ['clone', '--quiet', info.urls[0] ?? '', made], {
-        timeoutMs: 60 * 60_000,
-      });
+      await cloneFrom(io, run, info.urls[0] ?? '', made);
       await rename(made, clonePath);
     } finally {
       await rm(made, { recursive: true, force: true });
@@ -862,7 +890,7 @@ export const initProject = async (options: InitOptions, io: Io, run: Gh = gh): P
     io.say(`- ${configPath} escrito.`);
   }
 
-  await ensureClone(io, values.clonePath, info);
+  await ensureClone(io, run, values.clonePath, info);
   const fetched = await ensureTrustedClone(io, values);
   const policyPath = existing?.policyPath ?? DEFAULT_POLICY_PATH;
   const starterPull = await ensureStarterPolicy(

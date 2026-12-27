@@ -63,11 +63,13 @@ const git = (...command) => spawnSync('/usr/bin/git', ['--git-dir', state.url, .
   { encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } });
 if (verb === 'repo view') {
   process.stdout.write(JSON.stringify({
-    name: state.name, url: state.url, sshUrl: state.url,
+    name: state.name, url: state.url, sshUrl: process.env.FAKE_GH_SSH_URL ?? state.url,
     defaultBranchRef: { name: state.defaultBranch },
   }));
 } else if (verb === 'config get') {
-  process.stdout.write('https\\n');
+  process.stdout.write(process.env.FAKE_GH_SSH_URL ? 'ssh\\n' : 'https\\n');
+} else if (verb === 'api meta') {
+  process.stdout.write(JSON.stringify({ ssh_keys: ['ssh-ed25519 AAAAdemoKey', 'ssh-rsa AAAAotherKey='] }));
 } else if (verb === 'api user') {
   process.stdout.write(state.login + '\\n');
 } else if (args[0] === 'api' && args[1].startsWith('repos/' + state.repo + '/contents/')) {

@@ -1,6 +1,7 @@
 // What `conductor doctor <name>` checks of a project of the Conductor
 // (jhancarlosmj/conductor#49), in order: its JSON loads; its clone and its
-// trusted clone are there; its clone holds a Claude token, mode 0600; its
+// trusted clone are there; its clone holds a Claude token, mode 0600; the
+// folders of its toolchains are there, on the clone's volume (#82); its
 // repository has the labels of the Conductor's list and the pinned issue,
 // pinned, and one it has under other capitals is a note that names it (#65);
 // the GitHub App's key is a file of the host's user alone, mode
@@ -56,6 +57,7 @@ import {
   type OtherCaseLabel,
 } from './project-setup.ts';
 import { parsePolicy } from './policy.ts';
+import { toolchainProblems, type ToolchainProblem } from './toolchains.ts';
 import { hasTrustedClone } from './trusted-clone.ts';
 
 /** What the project's launchd job runs, and with which variables, as its plist says. */
@@ -113,6 +115,7 @@ export type DoctorCheckId =
   | 'config'
   | 'clones'
   | 'token'
+  | 'toolchains'
   | 'github'
   | 'github-app-key'
   | 'github-app'
@@ -234,6 +237,45 @@ const checkToken = async (config: ProjectConfig): Promise<DoctorCheck> => {
     );
   }
   return ok('token', `El token de Claude está en ${path}, con permisos 600.`);
+};
+
+/** What the doctor says of a toolchain that cannot be copied for a run (#82). */
+const toolchainSays = (problem: ToolchainProblem): string => {
+  switch (problem.kind) {
+    case 'missing':
+      return `La carpeta ${problem.folder} no existe.`;
+    case 'not-a-folder':
+      return `${problem.folder} no es una carpeta.`;
+    case 'missing-path':
+      return `La carpeta ${problem.folder} no tiene la subcarpeta ${problem.path} que nombra su path.`;
+    case 'other-volume':
+      return `La carpeta ${problem.folder} está en otro volumen que el clon, ${problem.clonePath}: clonefile(2) no puede copiarla.`;
+  }
+};
+
+/**
+ * Whether each run that gets the project's toolchains can have its copy
+ * (#82): each folder and each folder of its path is there, on the clone's
+ * volume. A project that names none has no such check, as before.
+ */
+const checkToolchains = async (
+  config: ProjectConfig,
+  configPath: string,
+): Promise<DoctorCheck[]> => {
+  if (!config.toolchains?.length) return [];
+  const problems = await toolchainProblems(config.toolchains, config.clonePath);
+  const folders = config.toolchains.map((toolchain) => toolchain.folder).join(', ');
+  if (!problems.length) {
+    return [ok('toolchains', `Cada ejecución tendrá su copia de ${folders}.`)];
+  }
+  return [
+    fail(
+      'toolchains',
+      'No se pueden copiar las herramientas de toolchains: ni el agente ni un revisor arrancan.',
+      `instala lo que falta, o corrige toolchains en ${configPath}, con carpetas en el volumen de ${config.clonePath}`,
+      problems.map(toolchainSays),
+    ),
+  ];
 };
 
 /**
@@ -800,6 +842,7 @@ export const doctorProject = async (
       : ok('config', `${configPath} carga.`),
     checkClones(config),
     await checkToken(config),
+    ...(await checkToolchains(config, configPath)),
     await checkGitHub(config, configPath, probes.gh),
     keyCheck,
     app.check,

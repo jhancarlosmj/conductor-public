@@ -551,6 +551,75 @@ describe('conductor doctor (#49)', () => {
     });
   });
 
+  describe('the toolchains (#82)', () => {
+    /** A toolchain folder with a bin, beside the test's clone, on its volume. */
+    const toolchain = async () => {
+      const dir = await mkdtemp(join(tmpdir(), 'conductor-doctor-toolchain-'));
+      made.push(dir);
+      const folder = join(dir, 'flutter');
+      await mkdir(join(folder, 'bin'), { recursive: true });
+      return folder;
+    };
+
+    it("are checked after the token, and pass when each folder is there, on the clone's volume", async () => {
+      const folder = await toolchain();
+      const at = await place({ toolchains: [{ folder, path: ['bin'] }] });
+
+      const checks = await at.doctor();
+
+      expect(failed(checks)).toEqual([]);
+      expect(checks.map((check) => check.id).slice(0, 4)).toEqual([
+        'config',
+        'clones',
+        'token',
+        'toolchains',
+      ]);
+      expect(checks.find((check) => check.id === 'toolchains')).toEqual({
+        id: 'toolchains',
+        status: 'ok',
+        says: `Cada ejecución tendrá su copia de ${folder}.`,
+      });
+    });
+
+    it('are no check at all for a project that names none, as before', async () => {
+      const at = await place();
+
+      expect((await at.doctor()).map((check) => check.id)).not.toContain('toolchains');
+    });
+
+    it('fail, saying why, for a missing folder, a missing folder of its path, or a folder on another volume', async () => {
+      const folder = await toolchain();
+      const missing = join(dirname(folder), 'missing');
+      const at = await place({
+        toolchains: [
+          { folder: missing, path: ['bin'] },
+          { folder, path: ['bin', 'sbin'] },
+          // /dev is devfs, a volume of its own on every Mac.
+          { folder: '/dev', path: ['fd'] },
+        ],
+      });
+      const configPath = join(at.projects, 'demo.json');
+
+      const checks = await at.doctor();
+      const check = checks.find((each) => each.id === 'toolchains');
+
+      expect(check?.status).toBe('fail');
+      expect(check?.says).toBe(
+        'No se pueden copiar las herramientas de toolchains: ni el agente ni un revisor arrancan.',
+      );
+      const { clonePath } = at;
+      expect(check?.detail).toEqual([
+        `La carpeta ${missing} no existe.`,
+        `La carpeta ${folder} no tiene la subcarpeta sbin que nombra su path.`,
+        `La carpeta /dev está en otro volumen que el clon, ${clonePath}: clonefile(2) no puede copiarla.`,
+      ]);
+      expect(check?.fix).toBe(
+        `instala lo que falta, o corrige toolchains en ${configPath}, con carpetas en el volumen de ${clonePath}`,
+      );
+      expect(doctorExitCode(checks)).toBe(1);
+    });
+  });
+
   it('5. Docker is checked only for a project with services; one that does not answer fails', async () => {
     const at = await place();
     at.probes.dockerAnswer = 'Cannot connect to the Docker daemon';

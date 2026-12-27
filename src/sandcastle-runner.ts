@@ -54,6 +54,7 @@ import { RunSites, type RunSiteOpener } from './run-site.ts';
 import { TrustedCopies } from './site-copies.ts';
 import { ScreenWalker, type ScreenWalkResult } from './screen-walk.ts';
 import { seatbeltChild, RunSiteWalkSites } from './walk-sites.ts';
+import { ProjectToolchains } from './toolchains.ts';
 import { trustedClone, trustedCommitTree } from './trusted-clone.ts';
 import type { TriageRun, TriageRunner } from './triage.ts';
 
@@ -377,6 +378,9 @@ export class SandcastleRunner implements SandboxRunner, TriageRunner {
         clones: new RunClones({ clonePath, baseBranch }),
       }),
       ignoredFiles: this.ignoredFiles,
+      toolchains: config.toolchains
+        ? new ProjectToolchains({ toolchains: config.toolchains, clonePath, locks })
+        : null,
       ...(kills ? { kills } : {}),
     });
     this.sites = sites ?? made.sites;

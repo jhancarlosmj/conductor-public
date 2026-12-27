@@ -52,6 +52,34 @@ esac
 exec /usr/bin/git "$@"
 `;
 
+const SSH_URL = 'git@github.com:owner/demo.git';
+
+/**
+ * git over SSH to github.com: `first` is the first line ssh prints while the
+ * home's known_hosts lacks the host; once it is there, the clone is origin's.
+ */
+const sshGit = async (
+  at: Place,
+  first = 'Host key verification failed.',
+): Promise<NodeJS.ProcessEnv> => {
+  const bin = join(at.root, 'ssh-bin');
+  await mkdir(bin);
+  await writeFile(
+    join(bin, 'git'),
+    `#!/bin/sh
+case " $* " in
+  *" ${SSH_URL} "*)
+    grep -qs '^github.com ssh-ed25519 AAAAdemoKey$' "$HOME/.ssh/known_hosts" || { echo '${first}' >&2; exit 128; }
+    for last; do :; done
+    exec /usr/bin/git clone --quiet '${at.fixture.origin}' "$last" ;;
+esac
+exec /usr/bin/git "$@"
+`,
+  );
+  await chmod(join(bin, 'git'), 0o755);
+  return { PATH: `${bin}:${at.env['PATH'] ?? ''}`, FAKE_GH_SSH_URL: SSH_URL };
+};
+
 /**
  * Run a command on a terminal of its own, as a person would: each answer is
  * typed only once the output shows its question, so the terminal's own echo
@@ -527,6 +555,44 @@ describe('conductor init, the clone (#50)', { timeout: INIT_TIMEOUT_MS }, () => 
     expect(await git(clonePath, 'remote', 'get-url', 'origin')).toBe(at.fixture.origin);
     expect(existsSync(DEFAULT_CLONE(at))).toBe(false);
     expect(await readFile(tokenFile(clonePath), 'utf8')).toBe(`CLAUDE_CODE_OAUTH_TOKEN=${TOKEN}\n`);
+  });
+
+  it("adds GitHub's published SSH keys after a «sí» when the Mac does not know github.com (#77)", async () => {
+    const at = await place();
+    const known = join(at.home, '.ssh/known_hosts');
+    await mkdir(dirname(known));
+    await writeFile(known, 'example.com ssh-rsa AAAAkept');
+
+    const result = await at.run(['owner/demo'], `sí\nsí\n${TOKEN}\n`, await sshGit(at));
+
+    expect(result.stderr).toBe('');
+    expect(result.code).toBe(0);
+    expect(await readFile(known, 'utf8')).toBe(
+      'example.com ssh-rsa AAAAkept\ngithub.com ssh-ed25519 AAAAdemoKey\ngithub.com ssh-rsa AAAAotherKey=\n',
+    );
+    expect(existsSync(join(DEFAULT_CLONE(at), '.git'))).toBe(true);
+  });
+
+  it('without a «sí» it leaves known_hosts alone and says how to accept the key', async () => {
+    const at = await place();
+
+    const result = await at.run(['owner/demo'], 'sí\nno\n', await sshGit(at));
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('ssh -T git@github.com');
+    expect(existsSync(join(at.home, '.ssh'))).toBe(false);
+    expect(existsSync(DEFAULT_CLONE(at))).toBe(false);
+  });
+
+  it('never offers to add the keys when the host key it knows has changed', async () => {
+    const at = await place();
+    const changed = await sshGit(at, '@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@');
+
+    const result = await at.run(['owner/demo'], 'sí\nsí\n', changed);
+
+    expect(result.code).toBe(1);
+    expect(result.stdout).not.toContain('known_hosts');
+    expect(existsSync(join(at.home, '.ssh'))).toBe(false);
   });
 
   it('run again after a cut on GitHub, it does only what was left, and a third run does nothing', async () => {

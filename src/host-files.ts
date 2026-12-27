@@ -101,6 +101,8 @@ export const walkCopiesDir = (clonePath: string) => join(conductorDir(clonePath)
 export const reviewCopiesDir = (clonePath: string) => join(conductorDir(clonePath), 'reviews');
 /** Where each triage gets its own copy of the trusted clone, which its model never reads. */
 export const triageCopiesDir = (clonePath: string) => join(conductorDir(clonePath), 'triage');
+/** Where each run gets its own copy of the project's toolchains (jhancarlosmj/conductor#82). */
+export const toolchainsDir = (clonePath: string) => join(conductorDir(clonePath), 'toolchains');
 
 /**
  * The name Sandcastle gives the log of a run on `branch` called `name`: the
