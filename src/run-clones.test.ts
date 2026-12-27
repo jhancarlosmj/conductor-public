@@ -20,7 +20,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { ENV, GitFixture, type FixtureFile } from '../test/git-fixture.ts';
 import { PLANT_SUBMODULE } from '../test/plant-submodule.ts';
 import { runCloneDir, runExposedDir } from './host-files.ts';
-import { UnsafeGitDirError } from './host-git.ts';
+import { UnsafeGitDirError } from './safe-git-dir.ts';
 import { CLONE_LOCK, MemoryLocks, type Locks } from './lock.ts';
 import { ProjectAgentClones, RunClones } from './run-clones.ts';
 import { TrustedClone } from './trusted-clone.ts';
@@ -400,5 +400,18 @@ describe('ProjectAgentClones', () => {
     await symlink(join(git.clone, '..'), join(opened.path, '.git', 'refs', 'heads', 'evil'));
 
     await expect(agentClones().open(5, 'agent/5-x')).rejects.toThrow(UnsafeGitDirError);
+  });
+
+  it('refuses a clone with a folder it cannot enter, rather than read no branch there (#86)', async () => {
+    const opened = await agentClones().open(5, 'agent/5-x');
+    const closed = join(opened.path, '.git', 'refs', 'heads', 'closed');
+    await mkdir(closed);
+    await writeFile(join(closed, 'a'), '');
+    await chmod(closed, 0o600);
+    try {
+      await expect(opened.commits()).rejects.toThrow(UnsafeGitDirError);
+    } finally {
+      await chmod(closed, 0o755);
+    }
   });
 });

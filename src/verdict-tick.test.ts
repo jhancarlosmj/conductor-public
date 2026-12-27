@@ -4,7 +4,7 @@
 // origin/<base>.
 import { IgnoredFileError } from './ignored-files.ts';
 import { spawn } from 'node:child_process';
-import { mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -916,6 +916,24 @@ describe('a link an agent left in the git dir of its own clone (ADR 0005, ADR 00
     expect(await readFile(victim, 'utf8')).toBe('precious\n');
     expect(tracker.pullRequests).toEqual([]);
     expect(await run()).toEqual({ moved: [] });
+  });
+});
+
+describe('a folder an agent closed in the git dir of its own clone (#86)', () => {
+  it('moves the ticket to needs-decision and names the folder', async () => {
+    await run();
+    const closed = join((await own()).clone, '.git', 'closed');
+    await mkdir(closed);
+    await chmod(closed, 0o311);
+    try {
+      expect(await run()).toEqual({ moved: [{ ticket: 5, state: 'needs-decision' }] });
+    } finally {
+      await chmod(closed, 0o755);
+    }
+
+    expect(conductorComments(5).at(-1)).toContain(
+      `\`${closed}\` es una carpeta que no puedo listar`,
+    );
   });
 });
 

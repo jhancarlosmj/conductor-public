@@ -52,7 +52,7 @@ import { Brake, BrakeError, braked } from './brake.ts';
 import { close } from './close.ts';
 import { slotsOf } from './config.ts';
 import type { TickDeps } from './deps.ts';
-import { UnsafeGitDirError, type UnsafeKind } from './host-git.ts';
+import { UnsafeGitDirError, type UnsafeKind } from './safe-git-dir.ts';
 import { JournalInvariantError } from './journal.ts';
 import type { HostSlots } from './host-slots.ts';
 import {
@@ -465,6 +465,9 @@ const UNSAFE_IN_SPANISH: Record<UnsafeKind, string> = {
   alternates: 'una lista de otros repositorios de los que leer objetos',
   commondir: 'el nombre de otro directorio de git que leer como si fuera este',
   modules: 'directorios de git de submódulos, que el clon de una ejecución nunca tiene',
+  closed:
+    'una carpeta que no puedo listar o en la que no puedo entrar, y que puede esconder un enlace',
+  refused: 'algo que no es un archivo ni una carpeta normal, o que lleva a otro repositorio',
 };
 
 /** The UnsafeGitDirError `error` is, or was caused by, if any. */
@@ -492,7 +495,7 @@ const toDecision = async (
 /**
  * Run the work on `ticket`, moving the ticket to needs-decision when the
  * journal refuses one of its events, or when a git dir a sandbox shares holds
- * a link, on which the Conductor runs no git command (host-git.ts).
+ * a link, on which the Conductor runs no git command (safe-git-dir.ts).
  */
 const movingRefusedToDecision = async (
   deps: TickDeps,

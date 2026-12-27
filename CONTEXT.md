@@ -92,6 +92,10 @@ _Avoid_: mirror, base clone, safe clone
 The clone each ticket's agent works in, `.sandcastle/runs/<ticket>/clone`: a copy of the trusted clone that the host sets up before any sandbox sees it, kept until the ticket closes so a resume finds the agent's work as it left it. The agent runs on its own checkout, with no worktree, and what it plants in its `.git` reaches no other run and no decision of the host.
 _Avoid_: worktree (for the agent's place), sandbox clone, workspace
 
+**Safe git dir**:
+A clone's git dir that holds only what git makes there, so a git command of the host may run in it: no link, FIFO, socket or device, no list or name of another repository, no folder closed to the host, and, in a clone the host made, no submodule. The project's git hooks are left out, since no sandbox may write them. Anything else is an agent's doing, and the ticket goes to `needs-decision` with its path.
+_Avoid_: clean git dir, valid git dir, trusted git dir
+
 **Run site**:
 The folder the host prepares for one role (the agent, a reviewer, the screen walk's stack or harness, a store fill, or the check of the git hooks), holding a clone at one sha, and the sandbox that mounts it. The role alone decides what the site gets, such as the Claude token, the ignored files or a store copy, so no caller picks an unsafe mix. Every site but the agent's run clone is removed when its run ends.
 _Avoid_: workspace, worktree, sandbox (that is only the isolated process)

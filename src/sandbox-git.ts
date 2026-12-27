@@ -19,7 +19,7 @@
 import type { MountConfig } from '@ai-hero/sandcastle';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { assertPlainGitDir } from './host-git.ts';
+import { assertPlainGitDir } from './safe-git-dir.ts';
 
 /**
  * The files of the git dir no sandbox may write: those git opens and writes,
@@ -74,7 +74,8 @@ export const protectedGitPaths = async (
   gitDir: string,
   { ownCheckout = false, mountedAt = gitDir }: ProtectedGitPathsOptions = {},
 ): Promise<MountConfig[]> => {
-  await assertPlainGitDir(gitDir);
+  // A sandbox mounts only a clone the host made, a run's or a copy of the trusted one.
+  await assertPlainGitDir(gitDir, 'run');
   const files = PROTECTED_FILES.filter((file) => !ownCheckout || !CHECKOUT_FILES.includes(file));
   for (const file of files) {
     await writeFile(join(gitDir, file), '', { flag: 'a' });

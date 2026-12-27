@@ -21,7 +21,7 @@ import { promisify } from 'node:util';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ENV, GitFixture } from '../test/git-fixture.ts';
 import { trustedCloneDir } from './host-files.ts';
-import { hostGit, ownClone } from './host-git.ts';
+import { guardedGitEnv, hostGit, ownClone } from './host-git.ts';
 import { CLONE_LOCK, MemoryLocks, type Locks } from './lock.ts';
 import { GitRepository } from './repository.ts';
 import {
@@ -315,6 +315,24 @@ describe('TrustedClone', () => {
         /^git fetch failed: \S.*; the trusted clone could not then be checked or made again: git remote took longer than 1 s/,
       );
     });
+
+    expect(await trustedGit('rev-parse', 'refs/conductor/tickets/7')).toBe(`${base}\n`);
+  });
+
+  it('keeps a clone bin/git refuses to run in, and never makes it again (#86)', async () => {
+    const base = await trusted.fetchBase();
+    await trustedGit('update-ref', 'refs/conductor/tickets/7', base);
+    const closed = join(trustedPath(), '.git', 'closed');
+    await mkdir(closed);
+    await chmod(closed, 0o311);
+    const saved = process.env['PATH'];
+    Object.assign(process.env, guardedGitEnv());
+    try {
+      await expect(trusted.fetchBase()).rejects.toThrow('a folder closed to the walk');
+    } finally {
+      process.env['PATH'] = saved;
+      await chmod(closed, 0o755);
+    }
 
     expect(await trustedGit('rev-parse', 'refs/conductor/tickets/7')).toBe(`${base}\n`);
   });

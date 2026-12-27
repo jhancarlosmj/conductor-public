@@ -49,7 +49,8 @@ import {
   trustedCloneDir,
 } from '../src/host-files.ts';
 import { GitRepository } from '../src/repository.ts';
-import { guardedGitEnv, hostGitEnv, UnsafeGitDirError } from '../src/host-git.ts';
+import { guardedGitEnv, hostGitEnv } from '../src/host-git.ts';
+import { UnsafeGitDirError } from '../src/safe-git-dir.ts';
 import { ignoredFiles } from '../src/ignored-files.ts';
 import { ProjectAgentClones, RunClones, type AgentClone } from '../src/run-clones.ts';
 import { protectedGitPaths } from '../src/sandbox-git.ts';

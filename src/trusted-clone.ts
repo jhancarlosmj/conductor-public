@@ -20,7 +20,6 @@ import { join } from 'node:path';
 import type { ProjectConfig } from './config.ts';
 import { trustedCloneDir } from './host-files.ts';
 import {
-  assertPlainGitDir,
   cloneOrigin,
   GitFailedError,
   HOST_FETCH,
@@ -32,6 +31,7 @@ import {
   type GitPlace,
   type PushTo,
 } from './host-git.ts';
+import { assertPlainGitDir } from './safe-git-dir.ts';
 import type { CommitInfo } from './attribution.ts';
 import { cloneFolder, removeFolder } from './folder-copies.ts';
 import { gitCommitTree, type CommitTree, type TreeFile } from './ignored-files.ts';
@@ -323,7 +323,7 @@ class TrustedGit implements TrustedOperations {
     try {
       // Its upload-pack reads that clone, where a FIFO would hold it up.
       // A run's clone has no submodule: the host made it without any.
-      await assertPlainGitDir(join(from, '.git'), { modules: false });
+      await assertPlainGitDir(join(from, '.git'), 'run');
       await hostGit(this.#place, [...HOST_FETCH, from, sha], {
         ...this.#options(),
         config: COMMIT_FETCH_CONFIG,

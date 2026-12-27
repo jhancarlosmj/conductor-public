@@ -15,7 +15,7 @@ import type { CommitInfo } from './attribution.ts';
 import type { ProjectConfig } from './config.ts';
 import { removeFolder } from './folder-copies.ts';
 import { runCloneDir, runDir, walksDir } from './host-files.ts';
-import { hostGit, runClone, UnsafeGitDirError, type PushTo } from './host-git.ts';
+import { GitFailedError, hostGit, runClone, type PushTo } from './host-git.ts';
 import type { Locks } from './lock.ts';
 import { trustedClone, type Standing, type TrustedClone } from './trusted-clone.ts';
 
@@ -170,9 +170,10 @@ export class GitRepository implements Repository {
         ])
       ).trim();
     } catch (error) {
-      // A clone git may not run in is no answer about the branch.
-      if (error instanceof UnsafeGitDirError) throw error;
-      return null;
+      // Only git's own no says there is no branch: a clone git may not run
+      // in, or a command that did not run, is no answer.
+      if (error instanceof GitFailedError) return null;
+      throw error;
     }
   }
 

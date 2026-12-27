@@ -622,3 +622,24 @@ describe("the project's clone, never read for a commit the trusted clone lacks (
     );
   });
 });
+
+describe("the tip of a ticket's branch in a clone git may not run in (#86)", () => {
+  it.each(['0311', '0600'])('is no missing branch when a folder has mode %s', async (mode) => {
+    const own = await ownClone();
+    const sha = await own.commitOnBranch('agent/5-x', { 'a.txt': 'a\n' });
+    const closed = join(own.clone, '.git', 'closed');
+    await mkdir(closed);
+    await writeFile(join(closed, 'a'), '');
+    await chmod(closed, parseInt(mode, 8));
+    try {
+      await expect(repository.branchTip(5, 'agent/5-x')).rejects.toMatchObject({
+        name: 'UnsafeGitDirError',
+        path: closed,
+      });
+    } finally {
+      await chmod(closed, 0o755);
+    }
+    expect(await repository.branchTip(5, 'agent/5-x')).toBe(sha);
+    expect(await repository.branchTip(5, 'agent/5-none')).toBeNull();
+  });
+});

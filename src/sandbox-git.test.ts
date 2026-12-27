@@ -3,11 +3,11 @@
 // given as read-only to seatbelt(). The project's clone needs no setting up
 // for sandboxes any more: none mounts it.
 import { existsSync } from 'node:fs';
-import { lstat, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, lstat, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { GitFixture } from '../test/git-fixture.ts';
-import { UnsafeGitDirError } from './host-git.ts';
+import { UnsafeGitDirError } from './safe-git-dir.ts';
 import { protectedGitPaths } from './sandbox-git.ts';
 
 describe('protectedGitPaths', () => {
@@ -97,6 +97,17 @@ describe('protectedGitPaths', () => {
     await protectedGitPaths(join(git.clone, '.git'));
 
     expect(await readFile(fetchHead, 'utf8')).toBe(before);
+  });
+
+  it('refuses the git dirs of submodules, which no clone the host makes for a sandbox has', async () => {
+    const git = await GitFixture.create({ 'README.md': '# Demo' });
+    const modules = join(git.clone, '.git', 'modules');
+    await mkdir(join(modules, 'sub'), { recursive: true });
+
+    await expect(protectedGitPaths(join(git.clone, '.git'))).rejects.toMatchObject({
+      kind: 'modules',
+      path: modules,
+    });
   });
 
   it('refuses a git dir with a link, and writes nothing through it', async () => {

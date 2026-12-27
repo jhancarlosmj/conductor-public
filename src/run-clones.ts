@@ -19,7 +19,7 @@ import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { removeFolder, unpinFolder } from './folder-copies.ts';
 import { runCloneDir, runDir, runExposedDir } from './host-files.ts';
-import { hostGit, runClone, UnsafeGitDirError } from './host-git.ts';
+import { GitFailedError, hostGit, runClone } from './host-git.ts';
 import { addHooksAndToken, copyTrustedClone } from './site-copies.ts';
 import type { TrustedClone, TrustedOperations } from './trusted-clone.ts';
 
@@ -222,11 +222,12 @@ export class ProjectAgentClones implements AgentClones {
     return this.trusted.exclusive(async (tx) => {
       const base = await tx.fetchBase();
       const path = await this.clones.open(ticket, branch, base, tx);
-      // A clone git may not run in is no answer about the branch.
+      // Only git's own no says there is no branch: a clone git may not run
+      // in, or a command that did not run, is no answer.
       const git = (...args: string[]) =>
         hostGit(runClone(path), args).catch((error: unknown) => {
-          if (error instanceof UnsafeGitDirError) throw error;
-          return '';
+          if (error instanceof GitFailedError) return '';
+          throw error;
         });
       const read = async (ref: string) =>
         (await git('rev-parse', '--verify', '--quiet', `${ref}^{commit}`)).trim();

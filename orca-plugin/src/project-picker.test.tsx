@@ -147,7 +147,9 @@ test('choosing another project keeps its path in Settings, empties the board and
   assert.equal(host.data().settings['projectConfig'], OTHER);
   // The tick log comes from the new project's name, as it does with the setting empty.
   assert.equal(host.data().settings['tickLog'], '');
-  assert.equal(shownTitle(view as TestPanel), null);
+  // The read is held, so nothing but the choice can empty the board; the panel
+  // may render it a moment after the read starts.
+  await until(() => shownTitle(view as TestPanel) === null, 'the board of webapp to go');
   await release();
   await chosen;
   await until(() => shownTitle(view as TestPanel) === 'De Other', 'the board of other');

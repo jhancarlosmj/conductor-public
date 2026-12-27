@@ -6,16 +6,28 @@
 import { execFile } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import { createServer } from 'node:net';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { ENV, GitFixture } from '../test/git-fixture.ts';
 import { PLANT_SUBMODULE } from '../test/plant-submodule.ts';
 import {
-  assertPlainGitDir,
   EMPTY_WORK_TREE,
+  GitFailedError,
+  guardedGitEnv,
   HOST_FETCH,
   hostGit,
   hostGitEnv,
@@ -23,9 +35,9 @@ import {
   retryWhileLocked,
   runClone,
   sharedClone,
-  UnsafeGitDirError,
   withGitConfig,
 } from './host-git.ts';
+import { assertPlainGitDir, UnsafeGitDirError } from './safe-git-dir.ts';
 import { baseFetchArgs } from './shared-clone.ts';
 
 const run = promisify(execFile);
@@ -79,12 +91,38 @@ describe('retryWhileLocked', () => {
   });
 });
 
+describe('hostGit on a Mac in another language', () => {
+  it.each(['es', 'ca'])('tries again while a lock is busy, in %s', async (language) => {
+    const git = await GitFixture.create({ 'README.md': '# Demo' });
+    // git waits on its own for packed-refs and refs, but not for the index.
+    const lock = join(git.clone, '.git', 'index.lock');
+    await writeFile(lock, '');
+    const saved = { LANG: process.env['LANG'], LANGUAGE: process.env['LANGUAGE'] };
+    // As git picks its language with no locale, as under launchd, on such a Mac.
+    Object.assign(process.env, { LANG: 'es_ES.UTF-8', LANGUAGE: language });
+    const freed = new Promise((resolve) => setTimeout(resolve, 300)).then(() => rm(lock));
+    try {
+      await expect(hostGit(ownClone(git.clone), ['read-tree', `origin/${git.base}`])).resolves.toBe(
+        '',
+      );
+    } finally {
+      await freed;
+      for (const [name, value] of Object.entries(saved)) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+    }
+  });
+});
+
 describe('hostGitEnv', () => {
   it('turns off replacements, the commit-graph, shallow commits, reflogs, gc, loose objects from a fetch and submodules', () => {
     expect(hostGitEnv({ PATH: '/bin' })).toEqual({
       PATH: '/bin',
       GIT_NO_REPLACE_OBJECTS: '1',
       GIT_SHALLOW_FILE: '/dev/null',
+      LC_ALL: 'en_US.UTF-8',
+      LANGUAGE: 'en',
       GIT_CONFIG_COUNT: '12',
       GIT_CONFIG_KEY_0: 'core.commitGraph',
       GIT_CONFIG_VALUE_0: 'false',
@@ -205,7 +243,7 @@ describe('hostGit', () => {
     await mkdir(join(git.clone, '.git', 'worktrees'), { recursive: true });
     await symlink(join(git.clone, '..'), link);
 
-    await expect(assertPlainGitDir(join(git.clone, '.git'))).rejects.toThrow(link);
+    await expect(assertPlainGitDir(join(git.clone, '.git'), 'project')).rejects.toThrow(link);
   });
 
   it.each([
@@ -230,7 +268,7 @@ describe('hostGit', () => {
     const server = createServer().listen(path);
     await once(server, 'listening');
     try {
-      await expect(assertPlainGitDir(join(git.clone, '.git'))).rejects.toMatchObject({
+      await expect(assertPlainGitDir(join(git.clone, '.git'), 'project')).rejects.toMatchObject({
         path,
         kind: 'socket',
       });
@@ -271,7 +309,7 @@ describe('hostGit', () => {
       const git = await GitFixture.create({ 'README.md': '# Demo' });
       await writeFile(join(git.clone, '.git', 'commondir'), content);
 
-      await assertPlainGitDir(join(git.clone, '.git'));
+      await assertPlainGitDir(join(git.clone, '.git'), 'project');
       expect(await hostGit(sharedClone(git.clone), ['rev-parse', `origin/${git.base}`])).toMatch(
         /^[0-9a-f]{40}/,
       );
@@ -285,7 +323,7 @@ describe('hostGit', () => {
       const commondir = join(git.clone, '.git', 'commondir');
       await writeFile(commondir, content);
 
-      await expect(assertPlainGitDir(join(git.clone, '.git'))).rejects.toMatchObject({
+      await expect(assertPlainGitDir(join(git.clone, '.git'), 'project')).rejects.toMatchObject({
         path: commondir,
         kind: 'commondir',
       });
@@ -303,14 +341,84 @@ describe('hostGit', () => {
       `origin/${git.base}`,
     );
 
-    await assertPlainGitDir(join(git.clone, '.git'));
+    await assertPlainGitDir(join(git.clone, '.git'), 'project');
   });
 
   it("leaves a link in the person's hooks alone, which no sandbox may write", async () => {
     const git = await GitFixture.create({ 'README.md': '# Demo' });
     await symlink('/bin/true', join(git.clone, '.git', 'hooks', 'pre-push'));
 
-    await assertPlainGitDir(join(git.clone, '.git'));
+    await assertPlainGitDir(join(git.clone, '.git'), 'project');
+  });
+
+  describe('through bin/git, first on PATH as in a tick (#86)', () => {
+    /** hostGit in a place only bin/git walks, with `path` as PATH. */
+    const through = async (clone: string, path = guardedGitEnv()['PATH']) => {
+      const saved = process.env['PATH'];
+      process.env['PATH'] = path;
+      try {
+        return await hostGit(ownClone(clone), [
+          'rev-parse',
+          '--verify',
+          '--quiet',
+          'refs/heads/no',
+        ]);
+      } finally {
+        process.env['PATH'] = saved;
+      }
+    };
+
+    it('says what bin/git refused, not that git said no', async () => {
+      const git = await GitFixture.create({ 'README.md': '# Demo' });
+      const link = join(await realpath(join(git.clone, '.git')), 'evil');
+      await symlink('/nowhere', link);
+
+      await expect(through(git.clone)).rejects.toMatchObject({
+        name: 'UnsafeGitDirError',
+        path: link,
+        kind: 'refused',
+      });
+    });
+
+    it.each(['0311', '0600'])(
+      'names the folder of mode %s bin/git could not walk',
+      async (mode) => {
+        const git = await GitFixture.create({ 'README.md': '# Demo' });
+        const closed = join(await realpath(join(git.clone, '.git')), 'closed');
+        await mkdir(closed);
+        await chmod(closed, parseInt(mode, 8));
+        try {
+          await expect(through(git.clone)).rejects.toMatchObject({
+            name: 'UnsafeGitDirError',
+            path: closed,
+            kind: 'closed',
+          });
+        } finally {
+          await chmod(closed, 0o755);
+        }
+      },
+    );
+
+    it("keeps git's own no a GitFailedError", async () => {
+      const git = await GitFixture.create({ 'README.md': '# Demo' });
+      await expect(through(git.clone)).rejects.toBeInstanceOf(GitFailedError);
+    });
+
+    it('takes neither a walk that could not run nor a missing git for an answer', async () => {
+      const git = await GitFixture.create({ 'README.md': '# Demo' });
+      const bin = await mkdtemp(join(tmpdir(), 'conductor-guard-'));
+      const script = await readFile(join(import.meta.dirname, '..', 'bin', 'git'), 'utf8');
+      await writeFile(join(bin, 'git'), script.replace('/usr/bin/find ', '/nowhere/find '));
+      await chmod(join(bin, 'git'), 0o755);
+
+      for (const [path, said] of [
+        [[bin, process.env['PATH']].join(delimiter), /did not reach all of it/],
+        [bin, /no git found/],
+      ] as const) {
+        const failure = await through(git.clone, path).catch((error: unknown) => error);
+        expect(failure).toMatchObject({ name: 'Error', message: expect.stringMatching(said) });
+      }
+    });
   });
 
   it('fetches the base without writing FETCH_HEAD, so a link there changes nothing', async () => {
@@ -379,7 +487,7 @@ describe('hostGit', () => {
     it("leaves the project's clone alone, whose submodules may be a person's", async () => {
       const { git } = await planted();
 
-      await expect(assertPlainGitDir(join(git.clone, '.git'))).resolves.toBeUndefined();
+      await expect(assertPlainGitDir(join(git.clone, '.git'), 'project')).resolves.toBeUndefined();
     });
   });
 
@@ -391,9 +499,10 @@ describe('hostGit', () => {
         const path = join(git.clone, '.git', name);
         await mkdir(join(path, 'sub'), { recursive: true });
 
-        await expect(
-          assertPlainGitDir(join(git.clone, '.git'), { modules: false }),
-        ).rejects.toMatchObject({ kind: 'modules', path });
+        await expect(assertPlainGitDir(join(git.clone, '.git'), 'run')).rejects.toMatchObject({
+          kind: 'modules',
+          path,
+        });
       },
     );
 

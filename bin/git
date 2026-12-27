@@ -6,122 +6,187 @@
 #   but plain files and folders (a link git would write through, a FIFO git
 #   would wait on forever, a socket, a device), or a list of other
 #   repositories to read objects from, refuses the command, as do the git
-#   dirs of submodules in a clone the Conductor made under .sandcastle.
+#   dirs of submodules in a clone the Conductor made under .sandcastle. So
+#   does one with a folder the walk cannot enter or list: git still opens, by
+#   its name, what such a folder hides.
 # - Then the command goes to git itself. A link in .git/worktrees, which git
 #   worktree prune and remove would follow, is refused by the walk, and no
 #   sandbox mounts a git dir the host prunes in to put one back in between
 #   (ADR 0006).
-here=$(cd "$(dirname "$0")" && pwd -P)
-real=${CONDUCTOR_REAL_GIT:-}
-if [ -z "$real" ]; then
-  # The next git on PATH after this one.
+#
+# Every git command of the host pays for this script, so the usual path through
+# it starts as few processes as it can (jhancarlosmj/conductor#86).
+
+# Sets real to the git that runs the command. Only PATH says which: no variable
+# names one, which would run any program in git's place.
+find_real_git() {
+  # This script, as sh was given it: a path, or a bare name, which sh looks for
+  # in the current folder and then on PATH.
+  self=$0
+  case $self in */*) ;; *) [ -f "$self" ] || self=$(command -v "$self") ;; esac
+  real=
+  # The first git on PATH after this file's last place there, whatever links
+  # lead to it, or the first one before it when none comes after. Always moving
+  # on along PATH, two copies of this script (a checkout's and the installed
+  # package's) never hand the command to each other forever.
+  before=
   old_ifs=$IFS
   IFS=:
   for dir in $PATH; do
     [ -n "$dir" ] || continue
-    [ "$(cd "$dir" 2>/dev/null && pwd -P)" = "$here" ] && continue
-    if [ -x "$dir/git" ] && [ ! -d "$dir/git" ]; then
+    if [ "$dir/git" -ef "$self" ]; then
+      before=${before:-$real}
+      real=
+    elif [ -z "$real" ] && [ -x "$dir/git" ] && [ ! -d "$dir/git" ]; then
       real=$dir/git
-      break
     fi
   done
   IFS=$old_ifs
-fi
-[ -n "$real" ] || { echo 'fatal: no git found after the Conductor'\''s' >&2; exit 127; }
+  real=${real:-$before}
+  [ -n "$real" ] || { echo 'fatal: no git found after the Conductor'\''s' >&2; exit 127; }
+}
 
 refuse() {
   echo "fatal: $1 is not a plain file or folder, or lists other repositories to read objects from, or names another git dir as this one's, or holds submodules in a clone the Conductor made; only an agent could have left it there, so no git command runs in that clone (ADR 0005)" >&2
   exit 128
 }
 
-# The command after git's own options, and where they say the repository is.
-skip=
-from_file=
-command=
-start=$PWD
-git_dir=${GIT_DIR:-}
-for arg; do
-  if [ -n "$skip" ]; then
-    case $skip in
-      -C) case $arg in /*) start=$arg ;; *) start=$start/$arg ;; esac ;;
-      --git-dir) git_dir=$arg ;;
-    esac
-    skip=
-    continue
-  fi
-  if [ -z "$command" ]; then
-    case $arg in
-      -C | -c | --git-dir | --work-tree | --namespace | --config-env) skip=$arg ;;
-      --git-dir=*) git_dir=${arg#--git-dir=} ;;
-      -*) ;;
-      *) command=$arg ;;
-    esac
-  else
-    break
-  fi
-done
+newline='
+'
 
-# The git dir, as git finds it: given, or a .git folder or file in the start
-# folder or the first folder above it that has one.
-if [ -n "$git_dir" ]; then
-  case $git_dir in /*) ;; *) git_dir=$start/$git_dir ;; esac
-else
-  dir=$start
-  while :; do
-    if [ -L "$dir/.git" ]; then
-      refuse "$dir/.git"
-    elif [ -d "$dir/.git" ]; then
-      git_dir=$dir/.git
-      break
-    elif [ -f "$dir/.git" ]; then
-      from_file=1
-      found=$(sed -n 's/^gitdir: *//p' "$dir/.git")
-      case $found in /*) git_dir=$found ;; *) git_dir=$dir/$found ;; esac
-      break
-    elif [ -e "$dir/.git" ]; then
-      refuse "$dir/.git"
-    fi
-    [ "$dir" = / ] || [ -z "$dir" ] && break
-    dir=$(dirname "$dir")
-  done
-fi
+refuse_unwalked() {
+  echo "fatal: the walk of $git_dir did not reach all of it: ${1:-find failed}; a folder closed to it may hide a link git would write through, so no git command runs in that clone (ADR 0005)" >&2
+  exit 128
+}
 
-# A worktree's own git dir names the git dir all its worktrees share. git
-# makes that file only in an entry of .git/worktrees, which a worktree's .git
-# file names; Sandcastle writes one in a clone's own git dir naming itself, to
-# mount it read-only. Any other in a clone's own git dir would make git read
-# another repository, or the clone above, as this one (ADR 0006).
-if [ -n "$git_dir" ] && { [ -e "$git_dir/commondir" ] || [ -L "$git_dir/commondir" ]; }; then
-  [ -L "$git_dir/commondir" ] || [ ! -f "$git_dir/commondir" ] && refuse "$git_dir/commondir"
-  case ${from_file:-}:$(basename "$(dirname "$git_dir")") in
-    1:* | *:worktrees) ;;
-    *)
-      case $(cat "$git_dir/commondir") in
-        . | ./) ;;
-        *) refuse "$git_dir/commondir" ;;
+# Refuses the command git's arguments give when the git dir it would run in is
+# not safe (CONTEXT.md), and sets command to its name.
+check_git_dir() {
+  # The command after git's own options, and where they say the repository is.
+  skip=
+  from_file=
+  command=
+  start=$PWD
+  git_dir=${GIT_DIR:-}
+  for arg; do
+    if [ -n "$skip" ]; then
+      case $skip in
+        -C) case $arg in /*) start=$arg ;; *) start=$start/$arg ;; esac ;;
+        --git-dir) git_dir=$arg ;;
       esac
-      ;;
-  esac
-  common=$(cat "$git_dir/commondir")
-  case $common in /*) git_dir=$common ;; *) git_dir=$git_dir/$common ;; esac
-fi
-
-if [ -n "$git_dir" ] && [ -e "$git_dir" ]; then
-  [ -L "$git_dir" ] && refuse "$git_dir"
-  git_dir=$(cd "$git_dir" 2>/dev/null && pwd -P || printf '%s' "$git_dir")
-  # hooks is a person's, which no sandbox may write (ADR 0004), and may hold links.
-  odd=$(find "$git_dir" -path "$git_dir/hooks" -prune -o ! -type f ! -type d -print 2>/dev/null | head -n 1)
-  [ -n "$odd" ] && refuse "$odd"
-  for list in "$git_dir/objects/info/alternates" "$git_dir/objects/info/http-alternates"; do
-    if [ -e "$list" ] || [ -L "$list" ]; then refuse "$list"; fi
+      skip=
+      continue
+    fi
+    if [ -z "$command" ]; then
+      case $arg in
+        -C | -c | --git-dir | --work-tree | --namespace | --config-env) skip=$arg ;;
+        --git-dir=*) git_dir=${arg#--git-dir=} ;;
+        -*) ;;
+        *) command=$arg ;;
+      esac
+    else
+      break
+    fi
   done
-  # A clone the Conductor made, under a .sandcastle folder, has no submodule:
-  # git dirs of submodules there are an agent's, and a command that went into
-  # one would run its git, and its hooks, on the host.
-  case $git_dir in
-    */.sandcastle/*) if [ -e "$git_dir/modules" ]; then refuse "$git_dir/modules"; fi ;;
-  esac
-fi
+
+  # The git dir, as git finds it: given, or a .git folder or file in the start
+  # folder or the first folder above it that has one.
+  if [ -n "$git_dir" ]; then
+    case $git_dir in /*) ;; *) git_dir=$start/$git_dir ;; esac
+  else
+    dir=$start
+    while :; do
+      if [ -L "$dir/.git" ]; then
+        refuse "$dir/.git"
+      elif [ -d "$dir/.git" ]; then
+        git_dir=$dir/.git
+        break
+      elif [ -f "$dir/.git" ]; then
+        from_file=1
+        found=$(sed -n 's/^gitdir: *//p' "$dir/.git")
+        case $found in /*) git_dir=$found ;; *) git_dir=$dir/$found ;; esac
+        break
+      elif [ -e "$dir/.git" ]; then
+        refuse "$dir/.git"
+      fi
+      [ "$dir" = / ] || [ -z "$dir" ] && break
+      dir=$(dirname "$dir")
+    done
+  fi
+
+  # A worktree's own git dir names the git dir all its worktrees share. git
+  # makes that file only in an entry of .git/worktrees, which a worktree's .git
+  # file names; Sandcastle writes one in a clone's own git dir naming itself, to
+  # mount it read-only. Any other in a clone's own git dir would make git read
+  # another repository, or the clone above, as this one (ADR 0006).
+  if [ -n "$git_dir" ] && { [ -e "$git_dir/commondir" ] || [ -L "$git_dir/commondir" ]; }; then
+    [ -L "$git_dir/commondir" ] || [ ! -f "$git_dir/commondir" ] && refuse "$git_dir/commondir"
+    case ${from_file:-}:$(basename "$(dirname "$git_dir")") in
+      1:* | *:worktrees) ;;
+      *)
+        # One line and no more, as src/safe-git-dir.ts reads it.
+        own=
+        more=
+        { IFS= read -r own; IFS= read -r more && more=more; } 2>/dev/null <"$git_dir/commondir"
+        case $own:$more in
+          .: | ./:) ;;
+          *) refuse "$git_dir/commondir" ;;
+        esac
+        ;;
+    esac
+    common=$(cat "$git_dir/commondir")
+    case $common in /*) git_dir=$common ;; *) git_dir=$git_dir/$common ;; esac
+  fi
+
+  if [ -n "$git_dir" ] && [ -e "$git_dir" ]; then
+    # A file in its place names another git dir, which git would run in, unwalked.
+    if [ -L "$git_dir" ] || [ ! -d "$git_dir" ]; then refuse "$git_dir"; fi
+    git_dir=$(cd "$git_dir" 2>/dev/null && pwd -P || printf '%s' "$git_dir")
+    # hooks is a person's, which no sandbox may write (ADR 0004), and may hold links.
+    # The system's own find, since others lack -acl and -depth n. It fails on a folder it
+    # cannot list, but passes over what is in one it cannot enter without a word,
+    # so a folder whose mode or ACL may close it is entered to see. A path it
+    # prints starts with /, and what it says of a failure with "find: ".
+    # hooks is told by its depth and name: -path would read the folders above it
+    # as a pattern.
+    walked=$(LC_ALL=C /usr/bin/find "$git_dir" -depth 1 -name hooks -prune \
+      -o ! -type f ! -type d -print -quit \
+      -o -type d \( ! -perm -0500 -o -acl \) -exec /bin/sh -c '
+        for dir; do
+          cd "$dir" 2>/dev/null || [ ! -d "$dir" ] || echo "cannot enter $dir"
+        done' sh {} + 2>&1)
+    status=$?
+    if [ -n "$walked" ] || [ "$status" -ne 0 ]; then
+      [ -n "$walked" ] && [ "$status" -le 1 ] || refuse_unwalked "${walked%%"$newline"*}"
+      # What went while find walked, such as another git's lock, is no reason to
+      # refuse. The reason ends the message, after any name an agent chose, so no
+      # name makes another failure read as this one. Only the first line of a name
+      # goes in a message.
+      while [ -n "$walked" ]; do
+        line=${walked%%"$newline"*}
+        case $line in
+          /*) refuse "$line" ;;
+          'find: '*': No such file or directory') ;;
+          *) refuse_unwalked "$line" ;;
+        esac
+        case $walked in *"$newline"*) walked=${walked#*"$newline"} ;; *) walked= ;; esac
+      done
+      [ -e "$git_dir" ] || refuse_unwalked "it is gone"
+    fi
+    for list in "$git_dir/objects/info/alternates" "$git_dir/objects/info/http-alternates"; do
+      if [ -e "$list" ] || [ -L "$list" ]; then refuse "$list"; fi
+    done
+    # A clone the Conductor made, under a .sandcastle folder, has no submodule:
+    # git dirs of submodules there are an agent's, and a command that went into
+    # one would run its git, and its hooks, on the host.
+    case $git_dir in
+      */.sandcastle/*) if [ -e "$git_dir/modules" ]; then refuse "$git_dir/modules"; fi ;;
+    esac
+  fi
+}
+
+find_real_git
+check_git_dir "$@"
 
 # git gc and git maintenance run a worktree prune of their own, from git's own
 # folder, never through this one.

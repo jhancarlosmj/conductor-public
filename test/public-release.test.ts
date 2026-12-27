@@ -316,6 +316,8 @@ describe('public-release', () => {
     expect(await git(checkout, 'rev-parse', 'HEAD')).toBe(
       await git(at.bare, 'rev-parse', 'v1.2.3^{commit}'),
     );
+    // pnpm publishes from main or master only, never from a detached HEAD.
+    expect(await git(checkout, 'symbolic-ref', '--short', 'HEAD')).toBe('main');
   });
 
   it('with --npm, refuses a version the public repository has with another tree', async () => {

@@ -103,9 +103,12 @@ const identityEnv = (): NodeJS.ProcessEnv => ({
   GIT_COMMITTER_EMAIL: RELEASE_IDENTITY.email,
 });
 
-/** Publishes to npm the package of `ref`, checked out in `clone`. */
-const publish = async (clone: string, ref: string, tag: string): Promise<void> => {
-  await git(clone, ['checkout', '--quiet', '--force', ref]);
+/**
+ * Publishes to npm the package of `tag`, checked out in `clone` as its
+ * PUBLIC_BRANCH: pnpm publishes from no detached HEAD.
+ */
+const publish = async (clone: string, tag: string): Promise<void> => {
+  await git(clone, ['checkout', '--quiet', '--force', '-B', PUBLIC_BRANCH, `${tag}^{commit}`]);
   await runShown('pnpm', ['install', '--frozen-lockfile'], clone);
   await runShown('pnpm', ['publish', '--access', 'public'], clone);
   console.log(`Publicado ${tag} en npm desde ${clone}.`);
@@ -177,7 +180,7 @@ const main = async (): Promise<void> => {
       );
     }
     console.log(`${PUBLIC_REPO} ya tiene ${tag} con este mismo árbol: solo lo publico en npm.`);
-    await publish(clone, tag, tag);
+    await publish(clone, tag);
     return;
   }
   const commit = await git(
@@ -204,7 +207,7 @@ const main = async (): Promise<void> => {
   console.log(`Subidos ${PUBLIC_BRANCH} y ${tag} a ${PUBLIC_REPO}.`);
   if (!npm) return;
 
-  await publish(clone, PUBLIC_BRANCH, tag);
+  await publish(clone, tag);
 };
 
 runMain(main);

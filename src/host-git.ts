@@ -22,11 +22,10 @@
 // in, so none can be put back in between (ADR 0006).
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import type { Dirent } from 'node:fs';
-import { lstat, mkdir, readdir, readFile, rename, rm } from 'node:fs/promises';
-import { delimiter, dirname, join, relative } from 'node:path';
+import { mkdir, rename, rm } from 'node:fs/promises';
+import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { foldPath } from './path-fold.ts';
+import { assertPlainGitDir, refusalOf, UnsafeGitDirError, type CloneKind } from './safe-git-dir.ts';
 
 /**
  * What git trusts in the git dir over the commits themselves. Under
@@ -41,6 +40,10 @@ import { foldPath } from './path-fold.ts';
 export const HOST_GIT_ENV = {
   GIT_NO_REPLACE_OBJECTS: '1',
   GIT_SHALLOW_FILE: '/dev/null',
+  // Under launchd, which gives no locale, git would speak the Mac's languages,
+  // and a busy lock (LOCK_BUSY) would not be told from any other failure.
+  LC_ALL: 'en_US.UTF-8',
+  LANGUAGE: 'en',
 } as const;
 
 /**
@@ -170,26 +173,11 @@ export const GIT_TIMEOUT_MINUTES = 10;
 /** How long a first clone of origin may take, a large project included. */
 export const CLONE_TIMEOUT_MINUTES = 60;
 
-/** What a git dir holds that git never makes, and only an agent could have left there. */
-export type UnsafeKind =
-  'link' | 'fifo' | 'socket' | 'device' | 'alternates' | 'commondir' | 'modules';
-
-const DESCRIBED: Record<UnsafeKind, string> = {
-  link: 'a symbolic link, which a command of the host would write through',
-  fifo: 'a FIFO, which a command of the host would wait on forever',
-  socket: 'a socket, which git never makes',
-  device: 'a device, which git never makes',
-  alternates: 'a list of other repositories to read objects from, any repository of the host',
-  commondir:
-    "the name of another git dir to read as this one's, which git makes only in an entry of .git/worktrees",
-  modules:
-    "the git dirs of submodules, which no run's clone has, since the host makes it without any",
-};
-
 /**
  * A git command that ran and ended with a code other than 0: git looked and said no. A
  * command that could not start, ended on a signal or was stopped for taking too long
- * fails with a plain Error instead, since it says nothing of what git found.
+ * fails with a plain Error instead, since it says nothing of what git found. So does one
+ * bin/git could not check, and one it refused fails with UnsafeGitDirError (failureOf).
  */
 export class GitFailedError extends Error {
   readonly exitCode: number;
@@ -201,110 +189,21 @@ export class GitFailedError extends Error {
   }
 }
 
-/** A git dir that holds what git never makes: no command of the host runs there. */
-export class UnsafeGitDirError extends Error {
-  readonly path: string;
-  readonly kind: UnsafeKind;
-
-  constructor(path: string, kind: UnsafeKind) {
-    super(
-      `${path} is ${DESCRIBED[kind]}, and only an agent could have left it there: no git command of the Conductor runs in that clone until a person removes it`,
-    );
-    this.name = 'UnsafeGitDirError';
-    this.path = path;
-    this.kind = kind;
-  }
-}
-
-/** The files that make git read objects from another repository. */
-/**
- * `name` folded at least as far as APFS folds it (path-fold.ts), so
- * `.git/Modules` or `objects/info/Alternates` are the names git opens
- * (second review of jhancarlosmj/conductor#7).
- */
-const folded = (name: string): string => foldPath(name);
-
-const ALTERNATES = new Set(
-  [join('objects', 'info', 'alternates'), join('objects', 'info', 'http-alternates')].map(folded),
-);
-
-/** What `entry` is when git never makes one: anything but a plain file or folder. */
-const unsafeKind = (entry: Dirent): UnsafeKind | null => {
-  if (entry.isFile() || entry.isDirectory()) return null;
-  if (entry.isSymbolicLink()) return 'link';
-  if (entry.isFIFO()) return 'fifo';
-  if (entry.isSocket()) return 'socket';
-  return 'device';
-};
-
-/** Whether a commondir file's text names the git dir it is in: `.`, or `./`. */
-const namesItself = (text: string): boolean => ['.', './'].includes(text.replace(/\n$/, ''));
-
-export interface WalkOptions {
-  /**
-   * Whether the git dir may hold the git dirs of submodules: a person's clone
-   * may, a run's clone, which the host makes without any, never.
-   */
-  readonly modules?: boolean;
-}
-
-/**
- * Throws UnsafeGitDirError when `gitDir`, or anything in it, is not a plain
- * file or folder (a link, a FIFO, a socket, a device), when it lists other
- * repositories to read objects from, when it names another git dir as its
- * common dir, or, unless `modules` allows it, when it holds the git dirs of
- * submodules. `gitDir` is a clone's own, never an entry of .git/worktrees.
- * Each folder's entries are read without opening or following any, so a
- * large git dir costs a read of each folder and no more, and a FIFO never
- * blocks it.
- */
-export const assertPlainGitDir = async (
-  gitDir: string,
-  { modules = true }: WalkOptions = {},
-): Promise<void> => {
-  const top = await lstat(gitDir);
-  if (!top.isDirectory())
-    throw new UnsafeGitDirError(gitDir, top.isSymbolicLink() ? 'link' : 'fifo');
-  const folders = [gitDir];
-  for (let folder = folders.pop(); folder !== undefined; folder = folders.pop()) {
-    for (const entry of await readdir(folder, { withFileTypes: true })) {
-      const path = join(folder, entry.name);
-      // The hooks are a person's, which no sandbox may write (ADR 0004), and may hold links.
-      if (folder === gitDir && entry.name === 'hooks') continue;
-      const kind = unsafeKind(entry);
-      if (kind) throw new UnsafeGitDirError(path, kind);
-      const name = folded(entry.name);
-      if (!modules && folder === gitDir && name === 'modules') {
-        throw new UnsafeGitDirError(path, 'modules');
-      }
-      if (ALTERNATES.has(folded(relative(gitDir, path)))) {
-        throw new UnsafeGitDirError(path, 'alternates');
-      }
-      // A clone's own git dir has one only naming itself, as Sandcastle writes
-      // it to mount it read-only: any other would make git read another
-      // repository, or the clone above, as this one.
-      if (folder === gitDir && name === 'commondir' && !namesItself(await readFile(path, 'utf8'))) {
-        throw new UnsafeGitDirError(path, 'commondir');
-      }
-      if (entry.isDirectory()) folders.push(path);
-    }
-  }
-};
-
 /** Where a git command runs. */
 export interface GitPlace {
   /** The git dir itself, so git never looks for one above it. */
   readonly gitDir: string;
-  /** Walked before every command (assertPlainGitDir): a git dir a sandbox can write. */
-  readonly guarded?: boolean;
-  /** Whether the walk lets the git dir hold submodules' git dirs; yes unless false. */
-  readonly modules?: boolean;
+  /**
+   * Whose clone it is, when a sandbox can write its git dir: that is walked as
+   * such before every command (assertPlainGitDir).
+   */
+  readonly walkedAs?: CloneKind;
 }
 
 /** A clone a sandbox can write the git dir of, such as the project's clone. */
 export const sharedClone = (clonePath: string): GitPlace => ({
   gitDir: join(clonePath, '.git'),
-  guarded: true,
+  walkedAs: 'project',
 });
 
 /**
@@ -313,8 +212,7 @@ export const sharedClone = (clonePath: string): GitPlace => ({
  */
 export const runClone = (path: string): GitPlace => ({
   gitDir: join(path, '.git'),
-  guarded: true,
-  modules: false,
+  walkedAs: 'run',
 });
 
 /** A clone of the Conductor's own, which no sandbox mounts. */
@@ -354,7 +252,8 @@ export interface HostGitOptions {
  * Runs git on the host in `place`, with hostGitEnv, and resolves to its
  * output. Rejects with the first line git gave, with how long it took when
  * its time ran out, or with UnsafeGitDirError, without running it, when the
- * place is guarded and its git dir holds what git never makes. A command and the processes
+ * place is walked and its git dir holds what git never makes, or when bin/git, first
+ * on PATH, refuses it. A command and the processes
  * it starts, such as the upload-pack of a local fetch, share a process group
  * of their own, so the time limit kills them all.
  */
@@ -369,7 +268,7 @@ export const hostGit = (
     return Promise.reject(new Error(`git ${command} never runs on the host: use repack and prune`));
   }
   const once = async () => {
-    if (place?.guarded) await assertPlainGitDir(place.gitDir, { modules: place.modules !== false });
+    if (place?.walkedAs) await assertPlainGitDir(place.gitDir, place.walkedAs);
     return runGit(place, args, options);
   };
   return options.retry === false ? once() : retryWhileLocked(once);
@@ -394,6 +293,27 @@ export const hostPush = async (
     config: { ...hostOptions.config, ...target.config },
     env: { ...hostOptions.env, ...target.env },
   });
+};
+
+/**
+ * What a command that ended with `code` or `signal`, saying `said`, fails
+ * with. Only git's own no is a GitFailedError, which callers take for an
+ * answer, such as that a branch is not there. bin/git refuses with a code git
+ * uses too, so its refusal is told by its words (refusalOf): UnsafeGitDirError for what it
+ * found, and a plain Error when it could not look, or when it or git did not
+ * start (126 and 127), which says nothing of the clone.
+ */
+const failureOf = (
+  command: string | undefined,
+  said: string | undefined,
+  code: number | null,
+  signal: NodeJS.Signals | null,
+): Error => {
+  const refusal = code === 128 ? refusalOf(said ?? '') : null;
+  if (refusal instanceof UnsafeGitDirError) return refusal;
+  const message = `git ${command} failed: ${said || `it ended with ${code ?? signal}`}`;
+  const answered = code !== null && code !== 126 && code !== 127 && refusal === null;
+  return answered ? new GitFailedError(message, code) : new Error(message);
 };
 
 const runGit = (
@@ -439,8 +359,7 @@ const runGit = (
       if (child.pid !== undefined) running.delete(child.pid);
       if (code === 0) return settle(null, Buffer.concat(out).toString());
       const said = Buffer.concat(err).toString().trim().split('\n')[0];
-      const message = `git ${args[0]} failed: ${said || `it ended with ${code ?? signal}`}`;
-      settle(code === null ? new Error(message) : new GitFailedError(message, code));
+      settle(failureOf(args[0], said, code, signal));
     });
   });
 

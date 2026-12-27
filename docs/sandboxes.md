@@ -103,7 +103,9 @@ dir, or, in a clone the Conductor made, the git dirs of submodules, sends the
 ticket to `needs-decision`; each command is stopped once its time runs out.
 
 `bin/git`, first on the Conductor's `PATH`, runs the same walk before
-Sandcastle's commands and refuses `git gc`. The paths an agent's commit never
+Sandcastle's commands and refuses `git gc`. It also refuses every command in a
+git dir it cannot walk whole, such as one with a folder closed by its mode or an
+ACL. The paths an agent's commit never
 needs, or that git writes through a link, are read-only to every sandbox; a run
 on its clone's own checkout may write that clone's `HEAD` and `ORIG_HEAD`, so
 its agent can switch branches and rebase (ADR 0005, ADR 0006).
