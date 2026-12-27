@@ -23,6 +23,7 @@ const USAGE = `uso: conductor <${['init', 'doctor', 'tick', ...PANEL_COMMANDS].j
   conductor panel [--no-open]              el panel en una página del navegador, sin Orca;
                                            con --no-open, solo escribe su dirección
   conductor panel install                  instala el panel en Orca, como complemento
+  conductor --version                      la versión instalada
 Cada orden con --help dice sus opciones.`;
 
 /** What each command runs: its arguments in, its exit code out. */
@@ -46,6 +47,8 @@ const COMMANDS: Readonly<Record<string, () => Promise<Command>>> = {
 const [name, ...args] = process.argv.slice(2);
 if (name === '--help' || name === '-h') {
   process.stdout.write(`${USAGE}\n`);
+} else if (name === '--version' || name === '-v') {
+  process.stdout.write(`${(await import('./install.ts')).ownVersion()}\n`);
 } else {
   const load = name !== undefined && Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
   if (load) {

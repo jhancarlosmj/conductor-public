@@ -3,6 +3,7 @@
 // bin/conductor, which init names when no conductor is installed, and through
 // `pnpm run init|doctor|tick`, which go on working in the checkout.
 import { spawn } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -55,6 +56,12 @@ describe('conductor (#68)', () => {
     expect(result.stdout).toContain(
       'uso: conductor <init | doctor | tick | status | answer | hand-back | triage | panel>',
     );
+  });
+
+  it.each(['--version', '-v'])('with %s, prints the version and exits with 0', async (flag) => {
+    const { version } = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'));
+
+    expect(await cli(flag)).toEqual({ code: 0, stdout: `${version}\n`, stderr: '' });
   });
 
   it.each([...COMMANDS, ...PANEL_COMMANDS, ...PAGE_COMMANDS])(

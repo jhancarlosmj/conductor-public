@@ -1,6 +1,7 @@
 // What `conductor doctor <name>` checks of a project of the Conductor
 // (jhancarlosmj/conductor#49), in order: its JSON loads; its clone and its
-// trusted clone are there; its clone holds a Claude token, mode 0600; the
+// trusted clone are there; git reaches its origin with nobody to type a
+// passphrase, as a tick must (#77); its clone holds a Claude token, mode 0600; the
 // folders of its toolchains are there, on the clone's volume (#82); its
 // repository has the labels of the Conductor's list and the pinned issue,
 // pinned, and one it has under other capitals is a note that names it (#65);
@@ -42,6 +43,13 @@ import {
   type GitHubApi,
 } from './github-app.ts';
 import { appKeyPath, hostFolder, isOldJob, tokenFile } from './host-files.ts';
+import {
+  HTTPS_LOGIN_COMMAND,
+  keychainCommands,
+  missingLogin,
+  type MissingLogin,
+} from './github-host-keys.ts';
+import { hostGit, sharedClone } from './host-git.ts';
 import { cliPath } from './install.ts';
 import {
   AWAITING_MERGE_EXIT,
@@ -70,6 +78,11 @@ export interface LaunchdJob {
   readonly workingDirectory?: string;
 }
 
+/** Whether git reached origin, and what it said when it did not. */
+export type OriginAnswer =
+  | { readonly reached: true }
+  | { readonly reached: false; readonly why: string; readonly missing?: MissingLogin | undefined };
+
 /** What the doctor asks of the world outside the project's files. */
 export interface DoctorProbes {
   readonly gh: Gh;
@@ -77,6 +90,11 @@ export interface DoctorProbes {
   readonly api: GitHubApi;
   /** The id of the user the Conductor runs as, whose alone the App's key must be. */
   uid(): number;
+  /**
+   * Reads origin of the clone at `clonePath` with git, as a tick does, with
+   * the keys the ssh agent holds or, without `agent`, with none of them.
+   */
+  origin(clonePath: string, agent: boolean): Promise<OriginAnswer>;
   /** Null when Docker answers; otherwise why it does not. */
   docker(): Promise<string | null>;
   /** Whether launchd has the job `label` loaded. */
@@ -114,6 +132,7 @@ export interface DoctorOptions {
 export type DoctorCheckId =
   | 'config'
   | 'clones'
+  | 'origin'
   | 'token'
   | 'toolchains'
   | 'github'
@@ -216,6 +235,57 @@ const checkClones = (config: ProjectConfig): DoctorCheck => {
   }
   const says = `No hay clon en ${config.clonePath}${trusted ? '.' : ', ni clon de confianza.'}`;
   return fail('clones', says, initCommand(config));
+};
+
+/**
+ * Whether git reaches origin with no one at a terminal, as in a tick. A key
+ * only the ssh agent holds is a note: the agent forgets it when the Mac restarts.
+ */
+const checkOrigin = async (
+  config: ProjectConfig,
+  options: DoctorOptions,
+  probes: DoctorProbes,
+): Promise<DoctorCheck[]> => {
+  // With no clone there is no origin to read, and checkClones says so.
+  if (!existsSync(join(config.clonePath, '.git'))) return [];
+  const alone = await probes.origin(config.clonePath, false);
+  if (alone.reached) return [ok('origin', 'git llega a origin sin pedir contraseña.')];
+  const fix = keychainCommands(options.home);
+  if (alone.missing === 'ssh-key' && (await probes.origin(config.clonePath, true)).reached) {
+    return [
+      {
+        id: 'origin',
+        status: 'note',
+        says: 'git llega a origin solo con la clave SSH que guarda el agente de SSH, que puede olvidarla al reiniciar el Mac: entonces fallarían los ticks.',
+        fix,
+      },
+    ];
+  }
+  if (alone.missing === 'ssh-key') {
+    return [
+      fail(
+        'origin',
+        'GitHub no acepta la clave SSH de este Mac, o la clave tiene contraseña y un tick no puede escribirla.',
+        fix,
+      ),
+    ];
+  }
+  if (alone.missing === 'https-login') {
+    return [
+      fail(
+        'origin',
+        'git no tiene un login que valga para llegar a origin por HTTPS.',
+        HTTPS_LOGIN_COMMAND,
+      ),
+    ];
+  }
+  return [
+    fail(
+      'origin',
+      `git no llega a origin: ${alone.why}`,
+      `git -C ${sh(config.clonePath)} ls-remote origin HEAD`,
+    ),
+  ];
 };
 
 const checkToken = async (config: ProjectConfig): Promise<DoctorCheck> => {
@@ -841,6 +911,7 @@ export const doctorProject = async (
         )
       : ok('config', `${configPath} carga.`),
     checkClones(config),
+    ...(await checkOrigin(config, options, probes)),
     await checkToken(config),
     ...(await checkToolchains(config, configPath)),
     await checkGitHub(config, configPath, probes.gh),
@@ -903,6 +974,23 @@ export const hostProbes = (checkout: string): DoctorProbes => ({
   gh,
   api: fetchApi(),
   uid: () => process.getuid?.() ?? 0,
+  origin: async (clonePath, agent) => {
+    let url = '';
+    try {
+      url = (await hostGit(sharedClone(clonePath), ['remote', 'get-url', 'origin'])).trim();
+      await hostGit(null, ['ls-remote', '--quiet', url, 'HEAD'], {
+        timeoutMs: PROBE_TIMEOUT_MS,
+        env: { GIT_TERMINAL_PROMPT: '0', ...(agent ? {} : { SSH_AUTH_SOCK: undefined }) },
+      });
+      return { reached: true };
+    } catch (error) {
+      return {
+        reached: false,
+        why: error instanceof Error ? error.message : String(error),
+        missing: missingLogin(url, error),
+      };
+    }
+  },
   docker: () =>
     new Promise((resolve) => {
       execFile(

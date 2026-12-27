@@ -124,6 +124,11 @@ fixes each thing that fails:
    the doctor name such an old job, with the commands that rewrite it.
 2. The clone is at `clonePath`, and the trusted clone in its `.sandcastle/`.
    A trusted clone missing alone is a note: a tick's first fetch makes it.
+   git also reaches the clone's origin with nobody to type a passphrase, as a
+   tick must. When GitHub refuses the SSH key, the fix gives the commands that
+   keep its passphrase in the macOS keychain. A key that works only while the
+   SSH agent holds it is a note, since a restart may lose it. When git has no
+   login for HTTPS, the fix is `gh auth setup-git`.
 3. `.sandcastle/.env` holds a Claude token, with mode 0600. The doctor never
    prints the token.
 4. For a project with `toolchains`, each `folder` exists and is a folder,

@@ -40,7 +40,14 @@ import {
   type ProjectConfig,
 } from './config.ts';
 import { appKeyPath, conductorDir, locksDir, tickLogPath, tokenFile } from './host-files.ts';
-import { isUnknownGitHubHost, knownHostsPath, trustGitHubHost } from './github-host-keys.ts';
+import {
+  HTTPS_LOGIN_COMMAND,
+  isUnknownGitHubHost,
+  keychainCommands,
+  missingLogin,
+  knownHostsPath,
+  trustGitHubHost,
+} from './github-host-keys.ts';
 import { hostGit, sharedClone } from './host-git.ts';
 import { cliPath } from './install.ts';
 import { DEFAULT_READY_LABEL } from './labels.ts';
@@ -316,10 +323,22 @@ const existingConfig = async (
  * key, it adds GitHub's published ones after a «sí», and clones again.
  */
 const cloneFrom = async (io: Io, run: Gh, url: string, path: string): Promise<void> => {
-  const clone = () =>
-    hostGit(null, ['clone', '--quiet', url, path], { timeoutMs: 60 * 60_000 }).then(
-      () => undefined,
-    );
+  const clone = async () => {
+    try {
+      await hostGit(null, ['clone', '--quiet', url, path], { timeoutMs: 60 * 60_000 });
+    } catch (error) {
+      const missing = missingLogin(url, error);
+      if (missing === undefined) throw error;
+      if (missing === 'https-login') {
+        throw new InitError(
+          `git no tiene un login que valga para clonar por HTTPS. Haz que use el de gh:\n  ${HTTPS_LOGIN_COMMAND}\nDespués vuelve a ejecutar la orden`,
+        );
+      }
+      throw new InitError(
+        `GitHub no acepta la clave SSH de este Mac, o la clave tiene contraseña y el Conductor no puede escribirla.\nSi tiene contraseña, guárdala en el llavero:\n  ${keychainCommands()}\nSi GitHub no conoce la clave, súbela con «gh auth login», que también deja elegir HTTPS.\nDespués vuelve a ejecutar la orden`,
+      );
+    }
+  };
   try {
     await clone();
   } catch (error) {

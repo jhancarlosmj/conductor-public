@@ -1,12 +1,13 @@
 // `conductor doctor <name>` (jhancarlosmj/conductor#49): each check, in green
 // and in red, with the command that fixes it. GitHub, Docker, launchd and
 // the dry run are stand-ins; the files are real, in a folder of the test.
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { createPublicKey, generateKeyPairSync, verify } from 'node:crypto';
 import { chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
 import { APP_PERMISSIONS, type ApiResponse, type GitHubApi } from './github-app.ts';
 import { tokenFile, trustedCloneDir } from './host-files.ts';
@@ -21,6 +22,7 @@ import {
   type DoctorCheck,
   type DoctorProbes,
   type LaunchdJob,
+  type OriginAnswer,
 } from './project-doctor.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -232,6 +234,8 @@ const place = async (json: Record<string, unknown> = {}) => {
   const probes: Omit<DoctorProbes, 'gh'> & {
     gh: Gh;
     hostUid: number;
+    /** What git says of origin without the ssh agent's keys, and with them. */
+    originAnswer: { alone: OriginAnswer; agent: OriginAnswer };
     dockerAnswer: string | null;
     loaded: boolean;
     tickOk: boolean;
@@ -242,6 +246,11 @@ const place = async (json: Record<string, unknown> = {}) => {
     hostUid: process.getuid?.() ?? 0,
     uid() {
       return this.hostUid;
+    },
+    originAnswer: { alone: { reached: true }, agent: { reached: true } },
+    async origin(path, agent) {
+      expect(path).toBe(clonePath);
+      return agent ? this.originAnswer.agent : this.originAnswer.alone;
     },
     dockerAnswer: null,
     loaded: true,
@@ -301,6 +310,7 @@ describe('conductor doctor (#49)', () => {
     expect(checks.map((check) => check.id)).toEqual([
       'config',
       'clones',
+      'origin',
       'token',
       'github',
       'github-app-key',
@@ -397,6 +407,78 @@ describe('conductor doctor (#49)', () => {
       fix: 'conductor init owner/demo',
     });
     expect(failed(checks)).toEqual([]);
+  });
+
+  const REFUSED: OriginAnswer = {
+    reached: false,
+    why: 'git ls-remote failed: git@github.com: Permission denied (publickey).',
+    missing: 'ssh-key',
+  };
+
+  it('2. an SSH key GitHub refuses, as with a passphrase nobody types, fails with the keychain commands (#77)', async () => {
+    const at = await place();
+    at.probes.originAnswer = { alone: REFUSED, agent: REFUSED };
+
+    const check = (await at.doctor()).find(({ id }) => id === 'origin');
+
+    expect(check?.status).toBe('fail');
+    expect(check?.says).toContain('contraseña');
+    expect(check?.fix).toContain('ssh-add --apple-use-keychain ~/.ssh/id_ed25519');
+  });
+
+  it('2. a key only the ssh agent holds is a note, since a restart may lose it (#77)', async () => {
+    const at = await place();
+    at.probes.originAnswer = { alone: REFUSED, agent: { reached: true } };
+
+    const checks = await at.doctor();
+
+    expect(checks.find(({ id }) => id === 'origin')).toMatchObject({
+      status: 'note',
+      fix: expect.stringContaining('ssh-add --apple-use-keychain'),
+    });
+    expect(failed(checks)).toEqual([]);
+  });
+
+  it('2. an HTTPS origin git has no login for fails with the command that gives it that of gh (#77)', async () => {
+    const at = await place();
+    const refused: OriginAnswer = { reached: false, why: 'no login', missing: 'https-login' };
+    at.probes.originAnswer = { alone: refused, agent: refused };
+
+    expect((await at.doctor()).find(({ id }) => id === 'origin')).toMatchObject({
+      status: 'fail',
+      fix: 'gh auth setup-git',
+    });
+  });
+
+  it('2. an origin git cannot reach for any other reason fails with what git said', async () => {
+    const at = await place();
+    const gone = { reached: false, why: 'Could not resolve host' } as const;
+    at.probes.originAnswer = { alone: gone, agent: gone };
+
+    const check = (await at.doctor()).find(({ id }) => id === 'origin');
+
+    expect(check).toMatchObject({ status: 'fail' });
+    expect(check?.says).toContain('Could not resolve host');
+    expect(check?.fix).toContain('ls-remote origin HEAD');
+  });
+
+  it("2. the host's probe reads the clone's own origin with git", async () => {
+    const at = await place();
+    const run = promisify(execFile);
+    const origin = join(at.root, 'origin.git');
+    await run('git', ['init', '--quiet', '--bare', origin]);
+    await rm(join(at.clonePath, '.git'), { recursive: true });
+    await run('git', ['init', '--quiet', at.clonePath]);
+    await run('git', ['-C', at.clonePath, 'remote', 'add', 'origin', origin]);
+    const probe = hostProbes(at.root);
+
+    expect(await probe.origin(at.clonePath, false)).toEqual({ reached: true });
+
+    await rm(origin, { recursive: true });
+    expect(await probe.origin(at.clonePath, false)).toMatchObject({
+      reached: false,
+      missing: undefined,
+    });
   });
 
   it('3. a missing token, or a file with none, fails; init writes it', async () => {
@@ -568,9 +650,10 @@ describe('conductor doctor (#49)', () => {
       const checks = await at.doctor();
 
       expect(failed(checks)).toEqual([]);
-      expect(checks.map((check) => check.id).slice(0, 4)).toEqual([
+      expect(checks.map((check) => check.id).slice(0, 5)).toEqual([
         'config',
         'clones',
+        'origin',
         'token',
         'toolchains',
       ]);

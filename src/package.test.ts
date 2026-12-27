@@ -414,6 +414,15 @@ describe('the package npm publishes (#68)', () => {
     expect(await readFile(join(installed, 'LICENSE'), 'utf8')).toContain('MIT License');
   });
 
+  it('conductor --version prints the version of the package', async () => {
+    const { version } = JSON.parse(await readFile(join(installed, 'package.json'), 'utf8'));
+
+    expect(await run(conductor, ['--version'], { PATH, HOME: root }, root)).toMatchObject({
+      code: 0,
+      stdout: `${version}\n`,
+    });
+  });
+
   // The panel's commands load the panel's own modules, which the package carries built (#71).
   it.each(['tick', 'init', 'doctor', ...PANEL_COMMANDS, 'panel'])(
     'conductor %s --help exits with 0',

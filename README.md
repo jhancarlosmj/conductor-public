@@ -15,7 +15,17 @@ your Mac every five minutes.
 - Node 24.
 - `git` and `python3` from the Xcode Command Line Tools (`xcode-select --install`).
 - [`gh`](https://cli.github.com), logged in (`gh auth login`) as someone who can
-  create labels, issues and pull requests in the repository.
+  create labels, issues and pull requests in the repository. git works over
+  HTTPS or SSH, whichever you choose there. With HTTPS, let it authenticate
+  git, or run `gh auth setup-git` later. With SSH, a key that has a passphrase
+  needs it in the macOS keychain, since the Conductor has no terminal to ask
+  for it:
+
+  ```sh
+  printf '\nHost github.com\n  UseKeychain yes\n  IdentityFile ~/.ssh/id_ed25519\n' >> ~/.ssh/config
+  ssh-add --apple-use-keychain ~/.ssh/id_ed25519
+  ```
+
 - [`claude`](https://code.claude.com/docs), Claude Code, with an account that can
   run `claude setup-token`.
 - Docker, only if the project's tests need services, such as a database.

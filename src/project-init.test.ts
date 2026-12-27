@@ -61,6 +61,7 @@ const SSH_URL = 'git@github.com:owner/demo.git';
 const sshGit = async (
   at: Place,
   first = 'Host key verification failed.',
+  url = SSH_URL,
 ): Promise<NodeJS.ProcessEnv> => {
   const bin = join(at.root, 'ssh-bin');
   await mkdir(bin);
@@ -68,7 +69,7 @@ const sshGit = async (
     join(bin, 'git'),
     `#!/bin/sh
 case " $* " in
-  *" ${SSH_URL} "*)
+  *" ${url} "*)
     grep -qs '^github.com ssh-ed25519 AAAAdemoKey$' "$HOME/.ssh/known_hosts" || { echo '${first}' >&2; exit 128; }
     for last; do :; done
     exec /usr/bin/git clone --quiet '${at.fixture.origin}' "$last" ;;
@@ -77,7 +78,7 @@ exec /usr/bin/git "$@"
 `,
   );
   await chmod(join(bin, 'git'), 0o755);
-  return { PATH: `${bin}:${at.env['PATH'] ?? ''}`, FAKE_GH_SSH_URL: SSH_URL };
+  return { PATH: `${bin}:${at.env['PATH'] ?? ''}`, FAKE_GH_SSH_URL: url };
 };
 
 /**
@@ -581,6 +582,36 @@ describe('conductor init, the clone (#50)', { timeout: INIT_TIMEOUT_MS }, () => 
     expect(result.code).toBe(1);
     expect(result.stderr).toContain('ssh -T git@github.com');
     expect(existsSync(join(at.home, '.ssh'))).toBe(false);
+    expect(existsSync(DEFAULT_CLONE(at))).toBe(false);
+  });
+
+  it('says how to keep the passphrase in the keychain when GitHub takes no SSH key (#77)', async () => {
+    const at = await place();
+    const refused = await sshGit(at, 'git@github.com: Permission denied (publickey).');
+    await mkdir(join(at.home, '.ssh'));
+    await writeFile(join(at.home, '.ssh', 'id_rsa'), 'key\n');
+
+    const result = await at.run(['owner/demo'], 'sí\n', refused);
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('ssh-add --apple-use-keychain ~/.ssh/id_rsa');
+    expect(result.stderr).toContain('elegir HTTPS');
+    expect(result.stdout).not.toContain('known_hosts');
+    expect(existsSync(DEFAULT_CLONE(at))).toBe(false);
+  });
+
+  it('says how to give git the login of gh when it has none for HTTPS (#77)', async () => {
+    const at = await place();
+    const refused = await sshGit(
+      at,
+      'fatal: could not read Username: Device not configured',
+      'https://github.com/owner/demo.git',
+    );
+
+    const result = await at.run(['owner/demo'], 'sí\n', refused);
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('gh auth setup-git');
     expect(existsSync(DEFAULT_CLONE(at))).toBe(false);
   });
 
