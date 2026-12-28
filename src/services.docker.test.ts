@@ -5,8 +5,8 @@ import { execFile } from 'node:child_process';
 import { connect } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { promisify } from 'node:util';
-import { afterAll, describe, expect, it } from 'vitest';
-import { containersOf } from '../test/containers.ts';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { containersOf, sweepDeadTestContainers, testProject } from '../test/containers.ts';
 import { POSTGRES, ping } from '../test/postgres-service.ts';
 import { identityOf } from './lock.ts';
 import { DockerServices } from './services.ts';
@@ -14,7 +14,7 @@ import { DockerServices } from './services.ts';
 const run = promisify(execFile);
 const docker = async (...args: string[]) => (await run('docker', args)).stdout.trim();
 
-const project = `conductor-test-${process.pid}`;
+const project = testProject('test');
 const services = new DockerServices({ name: project, services: [POSTGRES] });
 /** A pid no process has, as the tick that left a container and died. */
 const DEAD = '2147483646@Thu Jan  1 00:00:00 1970';
@@ -63,6 +63,11 @@ const lanAddress = (): string => {
 };
 
 const portOf = (url: string | undefined) => Number(new URL(url ?? '').port);
+
+// What an earlier run of a suite with services left as it was cut short (#85).
+beforeAll(async () => {
+  await sweepDeadTestContainers();
+});
 
 afterAll(async () => {
   await docker('rm', '--force', '--volumes', ...(await containersOf(project))).catch(() => '');
@@ -191,5 +196,61 @@ describe('DockerServices', () => {
     );
     await expect(never.start(6)).rejects.toThrow(/postgres was not ready in 2 s/);
     expect(await containersOf(project)).toEqual([]);
+  });
+});
+
+describe('sweepDeadTestContainers', () => {
+  /** A service ready as soon as it runs: these tests need its container alone. */
+  const BARE = { ...POSTGRES, ready: ['true'] };
+  /** The project of a test process that is gone, by the pid it had. */
+  const goneTest = (pid: number) => `conductor-test-${pid}`;
+
+  it('removes, with its volumes, a container an earlier test left with a dead owner', async () => {
+    const earlier = goneTest(2147483646);
+    await new DockerServices({ name: earlier, services: [BARE] }, { owner: DEAD }).start(1);
+    const left = await containersOf(earlier);
+    const volumes = await volumesOf(left);
+    expect(volumes.length).toBeGreaterThan(0);
+
+    expect(await sweepDeadTestContainers()).toEqual(expect.arrayContaining(left));
+
+    expect(await containersOf(earlier)).toEqual([]);
+    for (const volume of volumes) expect(await volumeExists(volume)).toBe(false);
+  });
+
+  it('sweeps at once with another suite that begins, and neither fails', async () => {
+    const earlier = goneTest(2147483643);
+    const left = new DockerServices({ name: earlier, services: [BARE] }, { owner: DEAD });
+    await Promise.all([left.start(1), left.start(2)]);
+
+    await Promise.all([1, 2, 3].map(() => sweepDeadTestContainers()));
+
+    expect(await containersOf(earlier)).toEqual([]);
+  });
+
+  it('leaves the container of a test whose owner still runs', async () => {
+    const running = goneTest(2147483645);
+    await new DockerServices({ name: running, services: [BARE] }).start(1);
+    try {
+      await sweepDeadTestContainers();
+
+      expect(await containersOf(running)).toHaveLength(1);
+    } finally {
+      await docker('rm', '--force', '--volumes', ...(await containersOf(running)));
+    }
+  });
+
+  it("leaves a real project's container even with a dead owner: its tick sweeps it", async () => {
+    const real = ['shop-2147483644', 'conductor-shop-2147483644'];
+    for (const name of real) {
+      await new DockerServices({ name, services: [BARE] }, { owner: DEAD }).start(1);
+    }
+    try {
+      await sweepDeadTestContainers();
+
+      for (const name of real) expect(await containersOf(name)).toHaveLength(1);
+    } finally {
+      for (const name of real) await new DockerServices({ name }).sweep();
+    }
   });
 });

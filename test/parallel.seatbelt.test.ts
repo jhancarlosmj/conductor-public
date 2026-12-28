@@ -29,7 +29,7 @@ import { ServicedRunner } from '../src/serviced-runner.ts';
 import { DockerServices, type RunningServices, type Services } from '../src/services.ts';
 import { tick } from '../src/tick.ts';
 import { GitHubTracker } from '../src/trackers/github.ts';
-import { containersOf } from './containers.ts';
+import { containersOf, sweepDeadTestContainers, testProject } from './containers.ts';
 import {
   closeIssue,
   closeLeftovers,
@@ -37,6 +37,7 @@ import {
   ensureLabel,
   gh,
   labelsOf,
+  removeTestClones,
   testRepo,
 } from './github-repo.ts';
 import { ping, POSTGRES } from './postgres-service.ts';
@@ -52,7 +53,12 @@ holdTestRepoForSuite(repo);
 // What runs cut short left open, once the repository is this suite's.
 beforeAll(() => closeLeftovers(repo), 120_000);
 
-const project = `conductor-parallel-${process.pid}`;
+// What an earlier run of a suite with services left as it was cut short (#85).
+beforeAll(async () => {
+  await sweepDeadTestContainers();
+});
+
+const project = testProject('parallel');
 const readyLabel = `parallel-run-${process.pid}`;
 const docker = new DockerServices({ name: project, services: [POSTGRES] });
 /** How long each agent is told to wait before it commits, so the two agents overlap. */
@@ -186,6 +192,8 @@ afterAll(async () => {
   await gh('label', 'delete', readyLabel, '-R', repo, '--yes').catch(() => undefined);
   const left = await containersOf(project).catch(() => []);
   if (left.length) await run('docker', ['rm', '--force', '--volumes', ...left]);
+  // Its clones too, the run failed or not: no tick cleans them, as none closes its tickets (#87).
+  await removeTestClones(opened, clonePath);
 });
 
 it('takes two real tickets to agent:review at once, without either breaking the other', async () => {

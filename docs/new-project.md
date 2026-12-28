@@ -124,6 +124,12 @@ fixes each thing that fails:
    the doctor name such an old job, with the commands that rewrite it.
 2. The clone is at `clonePath`, and the trusted clone in its `.sandcastle/`.
    A trusted clone missing alone is a note: a tick's first fetch makes it.
+   Then each run clone of a closed ticket that the ticks keep, since its work
+   is not all on the base ([The clones of tickets a person
+   closed](tick.md#the-clones-of-tickets-a-person-closed)), is named in one note,
+   with its ticket, the size of its folder under `.sandcastle/runs` and why.
+   It is never a failure, and the doctor removes nothing: a person decides.
+   With no such clone there is no note.
    git also reaches the clone's origin with nobody to type a passphrase, as a
    tick must. When GitHub refuses the SSH key, the fix gives the commands that
    keep its passphrase in the macOS keychain. A key that works only while the

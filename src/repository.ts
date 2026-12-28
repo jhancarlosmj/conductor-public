@@ -202,20 +202,33 @@ export class GitRepository implements Repository {
    * so nothing of a ticket is left there to remove (jhancarlosmj/conductor#15).
    */
   async removeTicket(ticket: number, branch: string): Promise<void> {
-    // The ticket's own clone, with whatever its agent did to it (ADR 0006).
-    const folder = runDir(this.clonePath, ticket);
-    const found = await lstat(folder).catch(() => null);
-    if (found?.isDirectory()) await removeFolder(folder);
-    await this.trusted.forget(ticket);
-
-    // The results of its walks of the screens (ADR 0008), never through a link.
-    const walks = join(walksDir(this.clonePath), String(ticket));
-    const walksFound = await lstat(walks).catch(() => null);
-    if (walksFound && !walksFound.isDirectory()) {
-      throw new Error(`${walks} is not a folder the Conductor made`);
-    }
-    if (walksFound) await removeFolder(walks);
-
+    await removeTicketFiles(this.clonePath, this.trusted, ticket);
     await this.trusted.deleteRemoteBranch(branch);
   }
 }
+
+/**
+ * Remove what a ticket leaves on the host: its own clone, with whatever its
+ * agent did to it (ADR 0006), the commit the trusted clone kept for it, and
+ * the results of its walks of the screens (ADR 0008), never through a link.
+ * Its journal stays, and nothing on origin is touched: the closing deletes
+ * the branch itself, and the cleanup of a ticket a person closed leaves it
+ * to that person (closed-clones.ts).
+ */
+export const removeTicketFiles = async (
+  clonePath: string,
+  trusted: Pick<TrustedClone, 'forget'>,
+  ticket: number,
+): Promise<void> => {
+  const folder = runDir(clonePath, ticket);
+  const found = await lstat(folder).catch(() => null);
+  if (found?.isDirectory()) await removeFolder(folder);
+  await trusted.forget(ticket);
+
+  const walks = join(walksDir(clonePath), String(ticket));
+  const walksFound = await lstat(walks).catch(() => null);
+  if (walksFound && !walksFound.isDirectory()) {
+    throw new Error(`${walks} is not a folder the Conductor made`);
+  }
+  if (walksFound) await removeFolder(walks);
+};

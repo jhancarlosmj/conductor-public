@@ -15,6 +15,7 @@ import {
   fastForward,
   gh,
   labelsOf,
+  removeTestClones,
   setStatus,
   testRepo,
 } from '../../test/github-repo.ts';
@@ -44,6 +45,8 @@ beforeAll(async () => {
 
 afterAll(async () => {
   for (const number of opened) await closeIssue(repo, number).catch(() => undefined);
+  // Its tickets have no clone, but any suite that opens tickets removes theirs (#87).
+  await removeTestClones(opened);
 });
 
 describe('GitHubTracker', () => {

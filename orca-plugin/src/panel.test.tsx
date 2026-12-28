@@ -872,6 +872,47 @@ test('the panel mounted again keeps the columns as the person left them', async 
   assert.deepEqual(view.refusals, []);
 });
 
+test('the panel mounted again keeps the ticket the person had open', async () => {
+  const asked: number[] = [];
+  const hostOf = (projectConfig: string) =>
+    mockHost({
+      requests: {
+        'board.get': () => ({ ok: true as const, value: boardFixture() }),
+        'live.next': following([]),
+        'ticket.get': ({ number }: { number: number }) => {
+          asked.push(number);
+          return { ok: true as const, value: detailFixture };
+        },
+      },
+      settings: { projectConfig },
+    });
+  view = await mount(panel, { host: hostOf('/projects/webapp.json') });
+  await view.press({ type: 'ListItem', label: '#15 El agente tiene una pregunta' });
+  const persisted = view.persisted.plugin;
+  await view.unmount();
+
+  view = await mount(panel, {
+    host: hostOf('/projects/webapp.json'),
+    persisted: { plugin: persisted },
+  });
+  await view.settled();
+  assert.deepEqual(asked, [15, 15]);
+  await view.select({ label: 'Vista' }, 'ticket');
+  assert.ok(view.find({ text: 'Pregunta del agente' }));
+  assert.equal(view.find({ label: 'Leyendo el registro del Conductor' }), null);
+  assert.deepEqual(view.errors, []);
+  await view.unmount();
+
+  // The #15 of another project is another ticket.
+  view = await mount(panel, {
+    host: hostOf('/projects/other.json'),
+    persisted: { plugin: persisted },
+  });
+  await view.settled();
+  assert.deepEqual(asked, [15, 15]);
+  assert.equal(view.valueOf({ label: 'Vista' }), 'board');
+});
+
 test('a folded column stays folded after a look at another tab', async () => {
   const host = mockHost({
     requests: {
@@ -1085,6 +1126,25 @@ test('a move whose ticket the board shows in another state says where it is now,
   );
   assert.equal(shown, 'demo: #13 → needs-decision · ahora agent:running\ndemo: #12 → agent:queued');
   assert.deepEqual(view?.errors, []);
+});
+
+test('a ticket the tick moved several times shows once, in the state the tick left it', async () => {
+  const shown = await summaryShown(
+    tickPrinting([
+      moveLine(13, 'agent:review'),
+      moveLine(12, 'agent:review'),
+      { text: 'demo: #11 left alone: a person closed it', move: null },
+      moveLine(13, 'agent:review'),
+      moveLine(12, 'agent:queued'),
+      moveLine(13, 'needs-decision'),
+    ]),
+  );
+  assert.equal(
+    shown,
+    'demo: #11 left alone: a person closed it\n' +
+      'demo: #12 → agent:queued\n' +
+      'demo: #13 → needs-decision · ahora agent:running',
+  );
 });
 
 test('a move whose ticket is not on the board says so (jhancarlosmj/conductor#43)', async () => {

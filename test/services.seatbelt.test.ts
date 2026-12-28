@@ -4,15 +4,21 @@
 // Seatbelt sandbox.
 import { readFile } from 'node:fs/promises';
 import { createSandbox } from '@ai-hero/sandcastle';
-import { afterAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { siteSandbox } from '../src/site-sandbox.ts';
 import { DockerServices } from '../src/services.ts';
+import { sweepDeadTestContainers, testProject } from './containers.ts';
 import { GitFixture } from './git-fixture.ts';
 import { PING_SCRIPT, POSTGRES } from './postgres-service.ts';
 
 const services = new DockerServices({
-  name: `conductor-seatbelt-${process.pid}`,
+  name: testProject('seatbelt'),
   services: [POSTGRES],
+});
+
+// What an earlier run of a suite with services left as it was cut short (#85).
+beforeAll(async () => {
+  await sweepDeadTestContainers();
 });
 
 afterAll(async () => {

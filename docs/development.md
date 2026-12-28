@@ -18,7 +18,10 @@
 - `pnpm run test:seatbelt`: a real ticket through a real agent in `seatbelt()`,
   two real tickets at once, each with its own clone and PostgreSQL, and a
   test inside `seatbelt()` that reaches its run's PostgreSQL. Both runs open
-  issues in the test repository. Needs
+  issues in the test repository, and remove their clones from
+  `CONDUCTOR_TEST_CLONE` in an `afterAll`, failed or not: every suite that
+  opens tickets there calls `removeTestClones` (`test/github-repo.ts`), and
+  `test/test-clones.test.ts` checks that each does. Needs
   Docker up, `CONDUCTOR_TEST_REPO` and `CONDUCTOR_TEST_CLONE` (a clone of it
   with `.sandcastle/.env`). Run it by hand on macOS, outside any other Seatbelt
   sandbox.

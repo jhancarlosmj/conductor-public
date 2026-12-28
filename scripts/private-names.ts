@@ -2,8 +2,10 @@
 // `.private-names` at the repository's root, a file git ignores, so the list
 // itself is never published. A name matches whatever its case, inside a
 // file's text or inside its path.
+import { execFile } from 'node:child_process';
 import { lstat, readdir, readFile, readlink } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { promisify } from 'node:util';
 
 /** The file at a repository's root that holds the private names. */
 export const PRIVATE_NAMES_FILE = '.private-names';
@@ -30,6 +32,19 @@ export const readPrivateNames = async (root: string): Promise<string[] | null> =
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
     throw error;
   }
+};
+
+/**
+ * The names a checkout is held to: its own `.private-names` or, in a linked
+ * worktree, which git makes without its ignored files, the main checkout's.
+ * Null when neither has one, as in an agent's clone.
+ */
+export const privateNamesFor = async (root: string): Promise<string[] | null> => {
+  const own = await readPrivateNames(root);
+  if (own) return own;
+  const args = ['rev-parse', '--path-format=absolute', '--git-common-dir'];
+  const common = await promisify(execFile)('git', args, { cwd: root }).catch(() => null);
+  return common && readPrivateNames(dirname(common.stdout.trim()));
 };
 
 /** Every file under `root`, as paths relative to it, `.git` left out. */

@@ -78,6 +78,12 @@ export const runsDir = (clonePath: string) => join(conductorDir(clonePath), 'run
 export const runDir = (clonePath: string, ticket: number) =>
   join(runsDir(clonePath), String(ticket));
 /**
+ * Where a tick records each clone of a closed ticket it keeps, since its work
+ * is not on the base, and why, one file per ticket, for the doctor to name
+ * (closed-clones.ts, jhancarlosmj/conductor#87).
+ */
+export const keptClonesDir = (clonePath: string) => join(conductorDir(clonePath), 'kept-clones');
+/**
  * `ticket`'s agent's own clone (ADR 0006), where it stays between runs: no
  * sandbox may write there, so a process an agent left running cannot reach
  * it while the host works on it.

@@ -26,7 +26,9 @@ tick holds, the host's slots among them when `~/.conductor/host.json` sets a
 cap. It decides each ticket where the tick does: the order in
 `src/tick-order.ts`, a ticket in review in `src/review-step.ts`, with the tip
 of its branch read as the review reads it, and a ready one in
-`src/ready-step.ts`.
+`src/ready-step.ts`. It says too which clones of tickets a person closed a
+tick would remove and keep, as in [The clones of tickets a person
+closed](#the-clones-of-tickets-a-person-closed).
 
 ## When the tick says its configuration does not load
 
@@ -215,6 +217,48 @@ whether that one died or a brake stopped it. A person who moved the ticket
 since keeps it: the journal records it as handed over and the Conductor leaves
 it alone.
 
+## The clones of tickets a person closed
+
+The closing removes a ticket's clone only when the Conductor merged it. A
+person who merges the pull request, as with every protected change, or closes
+the ticket by hand, leaves no merge in the journal, so no closing removes its
+clone. Each tick does it as it starts, before any step
+(`src/closed-clones.ts`):
+
+1. It looks at every ticket with a folder under `.sandcastle/runs`, but those
+   whose closing the journal holds unfinished, which the closing takes up.
+2. It takes the ticket's lock, so one another tick holds is left to it, and
+   reads the ticket. An open ticket keeps its clone, and so do one under its own
+   brake and one the tracker could not read.
+3. Of a closed ticket, it checks that all the work of the clone is on the base,
+   fetched from origin once for the whole cleanup: no change left uncommitted,
+   untracked files included and ignored ones not; no stash; and for each local
+   branch and for `HEAD`, no `+` line in `git cherry <base> <commit>`, so a
+   commit merged or rebased onto the base counts as there, and no merge commit
+   the base lacks, since `git cherry` leaves those out. Every git command
+   runs in the clone through `hostGit`, which walks its `.git` first, since an
+   agent wrote it (ADR 0005); the base is read from the trusted clone's objects,
+   so nothing is written in the clone. A command that fails keeps the clone.
+4. With all its work on the base, and the brake read again, it removes the
+   clone, the results of its walks (`.sandcastle/walks/<ticket>`) and the commit
+   the trusted clone kept for it. It leaves the journal, and the ticket's branch
+   on origin, which is for the person who closed the ticket to keep or delete.
+   Nothing is written on the ticket.
+5. A clone with work off the base is kept, however old: a pull request merged
+   as a squash of several commits is one, since `git cherry` cannot match their
+   patches. The tick records why in `.sandcastle/kept-clones/<ticket>.json`, and
+   `conductor doctor` names each such clone in a note, with its ticket, its size
+   and why. A person decides what to do with it; the doctor removes nothing.
+
+A clone that fails to clean fails no tick and stops the cleanup of no other:
+the tick's summary names it and the next tick tries again. The summary names
+too each clone removed, and each kept when a tick first keeps it or its reason
+changes. A ticket reopened after its clone went is
+launched again, in a clone made anew from the base. The dry run says, for each
+ticket that is not open, whether a tick would remove its clone or keep it and
+why, judged on the base the trusted clone holds, and removes, moves and records
+nothing.
+
 ## The journal
 
 The local journal (`.sandcastle/journal/<ticket>.json` in the clone) keeps each
@@ -249,7 +293,8 @@ The brake is the `conductor:paused` label. On the project's pinned issue
 A tick that starts with the global brake on does nothing, and a tick leaves a
 braked ticket as it is. The brake is read again before every write outward
 (a move, the push, the pull request, the merge, the closing, the wiki commit,
-the cleanup on origin) and before the reviewer runs, so a brake put on
+the cleanup on origin, the removal of the clone of a ticket a person closed)
+and before the reviewer runs, so a brake put on
 mid-tick stops what follows and leaves the ticket where it was. The one move
 it lets through records the end of an attempt that tick ran, from
 `agent:running` to `agent:review` or `needs-decision`, so the next tick does

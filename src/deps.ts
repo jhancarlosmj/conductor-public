@@ -4,6 +4,7 @@
 // (serviced-runner.ts).
 import type { ActionsMinutesGate, ActionsUsage } from './actions-minutes.ts';
 import type { AgentRunner } from './agent-runner.ts';
+import type { ClosedClones } from './closed-clones.ts';
 import type { ProjectConfig } from './config.ts';
 import type { Journal } from './journal.ts';
 import type { HostSlots } from './host-slots.ts';
@@ -52,4 +53,10 @@ export interface TickDeps {
    * Left out, the tick triages nothing.
    */
   readonly triage?: TriageDeps;
+  /**
+   * The clones of the tickets on the host, which the tick cleans as it starts once a
+   * person closed their ticket (closed-clones.ts, jhancarlosmj/conductor#87). Left out,
+   * the tick cleans none.
+   */
+  readonly closedClones?: ClosedClones;
 }

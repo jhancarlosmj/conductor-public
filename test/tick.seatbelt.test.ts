@@ -18,6 +18,7 @@ import {
   ensureLabel,
   gh,
   labelsOf,
+  removeTestClones,
   testRepo,
 } from './github-repo.ts';
 import { MemoryLocks } from '../src/lock.ts';
@@ -36,6 +37,8 @@ beforeAll(() => closeLeftovers(repo), 120_000);
 const opened: number[] = [];
 afterAll(async () => {
   for (const number of opened) await closeIssue(repo, number).catch(() => undefined);
+  // Its clones too, the run failed or not: no tick cleans them, as none closes its tickets (#87).
+  await removeTestClones(opened, clonePath);
 });
 
 it('takes a real ticket to agent:review with seatbelt()', async () => {

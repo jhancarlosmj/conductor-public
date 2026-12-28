@@ -1,6 +1,7 @@
 // The private names (ADR 0023): the search over a tree, and the check that no
 // versioned file of this repository carries a name of its `.private-names`.
-// A clone without that file, as an agent's is, skips the check and says so.
+// A worktree is held to the main checkout's list; a clone without one, as an
+// agent's is, skips the check and says so.
 import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -12,6 +13,7 @@ import {
   describeHit,
   findPrivateNames,
   parsePrivateNames,
+  privateNamesFor,
   readPrivateNames,
 } from '../scripts/private-names.ts';
 
@@ -50,6 +52,25 @@ describe('readPrivateNames', () => {
       'globex',
     ]);
     expect(await readPrivateNames(await tree({}))).toBeNull();
+  });
+});
+
+describe('privateNamesFor', () => {
+  it("gives a linked worktree the main checkout's names, and a clone with none null (#85)", async () => {
+    const root = await tree({ 'main/a.md': 'a\n', 'main/.gitignore': '.private-names\n' });
+    const main = join(root, 'main');
+    const git = (...args: string[]) =>
+      exec('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: main });
+    await git('init', '--quiet');
+    await git('add', '-A');
+    await git('commit', '--quiet', '-m', 'first');
+    await git('worktree', 'add', '--quiet', '--detach', join(root, 'linked'));
+    await git('clone', '--quiet', main, join(root, 'clone'));
+    await writeFile(join(main, '.private-names'), 'acme\n');
+
+    expect(await privateNamesFor(main)).toEqual(['acme']);
+    expect(await privateNamesFor(join(root, 'linked'))).toEqual(['acme']);
+    expect(await privateNamesFor(join(root, 'clone'))).toBeNull();
   });
 });
 
@@ -107,7 +128,7 @@ describe('findPrivateNames', () => {
   });
 });
 
-const names = await readPrivateNames(ROOT);
+const names = await privateNamesFor(ROOT);
 if (names === null) {
   console.warn(
     'test/private-names.test.ts: no .private-names at the root, so the versioned files are not checked',

@@ -532,15 +532,19 @@ describe('sweepSandboxRuns', () => {
       const ended = new Promise((done) => ofDead.once('exit', done));
       const kills = new StrayKills();
       // Each is listed as its run's before the sweep, so none is missed for not having started yet.
-      await vi.waitFor(async () => {
-        const listed = await listHostProcesses();
-        expect(listed.some((found) => found.pid === ofDead.pid && belongsTo(found, dead))).toBe(
-          true,
-        );
-        expect(listed.some((found) => found.pid === ofLive.pid && belongsTo(found, live))).toBe(
-          true,
-        );
-      });
+      // A listing alone can take longer than waitFor's own second on a busy Mac.
+      await vi.waitFor(
+        async () => {
+          const listed = await listHostProcesses();
+          expect(listed.some((found) => found.pid === ofDead.pid && belongsTo(found, dead))).toBe(
+            true,
+          );
+          expect(listed.some((found) => found.pid === ofLive.pid && belongsTo(found, live))).toBe(
+            true,
+          );
+        },
+        { timeout: 30_000 },
+      );
 
       await sweepSandboxRuns(clonePath, { kills });
 
@@ -555,7 +559,7 @@ describe('sweepSandboxRuns', () => {
         if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
       }
     }
-  });
+  }, 60_000);
 
   it('kills nothing for a declaration whose folder is no sandbox folder of the host, and says so (jhancarlosmj/conductor#66)', async () => {
     const clonePath = await cloneWith([{ run: AGENT, process: await deadIdentity() }]);

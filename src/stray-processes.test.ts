@@ -250,14 +250,18 @@ describe('the stray processes on the host', () => {
     const working = start('sleep', ['63'], { cwd: join(folder, 'work') });
     const host = start('sleep', ['64']);
     // Each is listed as the run's before the kill, so none is missed for not having started yet.
-    await vi.waitFor(async () => {
-      const listed = await listHostProcesses();
-      for (const child of [withHome, naming, working]) {
-        expect(listed.some((found) => found.pid === child.pid && belongsTo(found, folder))).toBe(
-          true,
-        );
-      }
-    });
+    // A listing alone can take longer than waitFor's own second on a busy Mac.
+    await vi.waitFor(
+      async () => {
+        const listed = await listHostProcesses();
+        for (const child of [withHome, naming, working]) {
+          expect(listed.some((found) => found.pid === child.pid && belongsTo(found, folder))).toBe(
+            true,
+          );
+        }
+      },
+      { timeout: 30_000 },
+    );
 
     const counts = await hostStrayKiller.kill([folder]);
 
@@ -267,7 +271,7 @@ describe('the stray processes on the host', () => {
     expect(working.signalCode).toBe('SIGKILL');
     expect(host.exitCode === null && host.signalCode === null).toBe(true);
     expect(counts.get(folder)).toEqual({ killed: 3, left: 0 });
-  });
+  }, 60_000);
 });
 
 describe('strayLine', () => {

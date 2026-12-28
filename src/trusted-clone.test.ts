@@ -636,6 +636,34 @@ describe('TrustedClone, by what it does (jhancarlosmj/conductor#14)', () => {
     expect(await gitIn(to, 'rev-parse', `refs/remotes/origin/${git.base}`)).toBe(next);
   });
 
+  it('reads the base it last fetched with no fetch, and none before the first (#87)', async () => {
+    expect(await trusted.readBase()).toBeNull();
+    expect(existsSync(trustedPath())).toBe(false);
+    const base = await trusted.fetchBase();
+    await git.commitOnBase({ 'next.txt': 'next\n' });
+
+    expect(await trusted.readBase()).toBe(base);
+  });
+
+  it("finds a run's commit off the base until the base holds its patch, merged or rebased (#87)", async () => {
+    const own = await ownClone6();
+    const sha = await own.commitOnBranch('agent/6-off', { 'a.txt': 'a\n' });
+    const before = await trusted.fetchBase();
+    expect(await trusted.offBase(own.clone, before, sha)).toBe(true);
+
+    // A person rebases it onto a base that moved on: another sha, the same patch.
+    await git.commitOnBase({ 'next.txt': 'next\n' });
+    const rebased = await git.commit(`origin/${git.base}`, { 'a.txt': 'a\n' });
+    await git.git('push', '--quiet', 'origin', `${rebased}:refs/heads/${git.base}`);
+    const after = await trusted.fetchBase();
+    expect(after).toBe(rebased);
+
+    // The run's clone never fetched the new base: the trusted clone's objects stand in.
+    expect(await gitIn(own.clone, 'cat-file', '-t', after).catch(() => 'missing')).toBe('missing');
+    expect(await trusted.offBase(own.clone, after, sha)).toBe(false);
+    expect(await gitIn(own.clone, 'cat-file', '-t', after).catch(() => 'missing')).toBe('missing');
+  });
+
   it('gives a person the command that exports a commit of it', () => {
     expect(trusted.exportCommand('a'.repeat(40))).toBe(
       `GIT_NO_REPLACE_OBJECTS=1 git -C ${trustedPath()} archive ${'a'.repeat(40)}`,
@@ -716,11 +744,32 @@ describe("TrustedClone's own lock (jhancarlosmj/conductor#14)", () => {
   };
 
   it('has a case for every operation the clone offers', () => {
+    // The two reads the dry run makes take no lock, as it takes none (#87).
+    const unlocked = ['readBase', 'offBase'];
     const offered = Object.getOwnPropertyNames(TrustedClone.prototype).filter(
       (name) =>
-        !['constructor', 'exclusive', 'exportCommand', 'diffCommand', 'pushCommand'].includes(name),
+        ![
+          'constructor',
+          'exclusive',
+          'exportCommand',
+          'diffCommand',
+          'pushCommand',
+          ...unlocked,
+        ].includes(name),
     );
     expect(offered.sort()).toEqual(Object.keys(CASES).sort());
+  });
+
+  it("reads the base it holds and judges a run's commit against it with no lock at all (#87)", async () => {
+    const base = await trusted.fetchBase();
+    const own = await ownClone6();
+    const sha = await own.commitOnBranch('agent/6-lockless', { 'a.txt': 'a\n' });
+    const { clone, held } = counted();
+
+    expect(await clone.readBase()).toBe(base);
+    expect(await clone.offBase(own.clone, base, sha)).toBe(true);
+    expect(await clone.offBase(own.clone, base, base)).toBe(false);
+    expect(held).toEqual([]);
   });
 
   /** A trusted clone at the fixture's path whose locks count each name asked for. */

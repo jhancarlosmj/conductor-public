@@ -12,7 +12,10 @@
 // and why it would leave the others, comes from triage.ts's planTriage, the
 // plan the tick's triage follows: the dry run lists the open issues and
 // reads the triage journal, and launches no model and posts nothing
-// (jhancarlosmj/conductor#58).
+// (jhancarlosmj/conductor#58). What the tick's cleanup would do with the clone of
+// each ticket that is not open comes from closed-clones.ts, the rule the tick
+// follows, with the base the trusted clone holds and nothing removed or moved
+// (jhancarlosmj/conductor#87).
 import {
   isRead,
   isShort,
@@ -22,8 +25,11 @@ import {
 } from './actions-minutes.ts';
 import { admit, readSlots, type AdmissionEntry } from './admission.ts';
 import { isBraked } from './brake.ts';
+import { cleanupCandidates, judgeClone, type ClosedCloneReads } from './closed-clones.ts';
 import { slotsOf, type ProjectConfig } from './config.ts';
 import { Journal, readJournal, FileStore, type JournalStore } from './journal.ts';
+import { ticketLock } from './lock.ts';
+import { describeError } from './moves.ts';
 import { rereadStepOf } from './ready-step.ts';
 import { reviewStepOf } from './review-step.ts';
 import { describeState, type LabelledState, type TicketSummary } from './ticket.ts';
@@ -59,6 +65,12 @@ export interface DryRunDeps {
     readonly tracker: Pick<TriageTracker, 'listOpenIssues'>;
     readonly journal: Pick<TriageJournal, 'read'>;
   };
+  /**
+   * What the cleanup of the clones of closed tickets reads, when the tick would clean
+   * them (jhancarlosmj/conductor#87): the base as the trusted clone holds it, and each
+   * clone where it is, with nothing written.
+   */
+  readonly closedClones?: ClosedCloneReads;
 }
 
 /** What a tick's triage would do with one issue it takes. */
@@ -128,6 +140,12 @@ export type DryRunTicket =
   | { readonly ticket: number; readonly does: 'blocked'; readonly blockers: readonly number[] }
   | { readonly ticket: number; readonly does: 'waits-for-person'; readonly state: LabelledState };
 
+/** What a tick's cleanup would do with the clone of one ticket that is not open. */
+export type DryRunCleanup =
+  | { readonly ticket: number; readonly does: 'remove' | 'held' | 'braked' }
+  | { readonly ticket: number; readonly does: 'keep'; readonly why: string }
+  | { readonly ticket: number | null; readonly does: 'failed'; readonly why: string };
+
 export interface DryRunReport {
   /** The global brake is on: a tick would do nothing at all. */
   readonly paused: boolean;
@@ -145,6 +163,8 @@ export interface DryRunReport {
   readonly actionsMinutes?: ActionsMinutesReading;
   /** What the triage would do, when the dry run was given what it reads; none with the brake on. */
   readonly triage?: DryRunTriage;
+  /** What the cleanup would do, when the dry run was given what it reads; none with the brake on. */
+  readonly cleanup?: readonly DryRunCleanup[];
 }
 
 /**
@@ -192,6 +212,7 @@ export const dryRun = async (deps: DryRunDeps): Promise<DryRunReport> => {
     tickets.push(await reported(deps, entry, isShort(actionsMinutes)));
   }
 
+  const cleanup = deps.closedClones ? await plannedCleanup(deps, deps.closedClones) : undefined;
   const triage = deps.triage ? await plannedTriage(config, deps.triage) : undefined;
 
   return {
@@ -199,8 +220,46 @@ export const dryRun = async (deps: DryRunDeps): Promise<DryRunReport> => {
     tickets,
     slots,
     ...(actionsMinutes ? { actionsMinutes } : {}),
+    ...(cleanup?.length ? { cleanup } : {}),
     ...(triage ? { triage } : {}),
   };
+};
+
+/**
+ * What the tick's cleanup would do with each clone it looks at, decided by
+ * the rule the tick follows (closed-clones.ts): a ticket a live tick holds is
+ * named, never judged, and its lock never taken. The clones of open tickets
+ * go unsaid.
+ */
+const plannedCleanup = async (
+  { tracker, journal, held }: DryRunDeps,
+  clones: ClosedCloneReads,
+): Promise<DryRunCleanup[]> => {
+  const planned: DryRunCleanup[] = [];
+  let base: Promise<string> | undefined;
+  const baseOnce = () => (base ??= clones.base());
+  let candidates: number[];
+  try {
+    candidates = await cleanupCandidates(clones, journal);
+  } catch (error) {
+    return [{ ticket: null, does: 'failed', why: describeError(error) }];
+  }
+  for (const ticket of candidates) {
+    if (await held(ticketLock(ticket))) {
+      planned.push({ ticket, does: 'held' });
+      continue;
+    }
+    try {
+      const judged = await judgeClone(ticket, tracker, clones, baseOnce);
+      if (judged.does === 'remove' || judged.does === 'braked') {
+        planned.push({ ticket, does: judged.does });
+      }
+      if (judged.does === 'keep') planned.push({ ticket, does: 'keep', why: judged.why });
+    } catch (error) {
+      planned.push({ ticket, does: 'failed', why: describeError(error) });
+    }
+  }
+  return planned;
 };
 
 /** What the dry run says of a ticket as admission decides it. */
@@ -365,8 +424,34 @@ export const describeDryRun = (config: ProjectConfig, report: DryRunReport): str
   }
   if (!report.tickets.length) lines.push('- Ningún ticket: no trabajaría ninguno.');
   for (const planned of report.tickets) lines.push(`- #${planned.ticket}: ${sayTicket(planned)}`);
+  for (const planned of report.cleanup ?? []) lines.push(cleanupLine(planned));
   if (report.triage) lines.push(...triageLines(report.triage));
   return lines;
+};
+
+/** What the cleanup would do with one clone, in words a person reads, on one line. */
+const cleanupLine = (planned: DryRunCleanup): string => {
+  const why =
+    'why' in planned
+      ? planned.why
+          .replaceAll(/\s*\n\s*/gu, ' ')
+          .trim()
+          .replace(/\.$/u, '')
+      : '';
+  switch (planned.does) {
+    case 'remove':
+      return `- #${planned.ticket} (limpieza): está cerrado y todo su trabajo está en la base: borraría su clon, sus recorridos y su ref en el clon de confianza, no su rama en origin.`;
+    case 'keep':
+      return `- #${planned.ticket} (limpieza): está cerrado, pero conservaría su clon: ${why}.`;
+    case 'held':
+      return `- #${planned.ticket} (limpieza): otro tick lo está trabajando: no tocaría su clon.`;
+    case 'braked':
+      return `- #${planned.ticket} (limpieza): tiene su propio freno: no tocaría su clon.`;
+    case 'failed':
+      return planned.ticket === null
+        ? `- Limpieza: no pude listar los clones, el siguiente tick lo intentaría de nuevo: ${why}.`
+        : `- #${planned.ticket} (limpieza): no pude decidir sobre su clon, así que lo conservaría: ${why}.`;
+  }
 };
 
 const SAYS_TRIAGE: Record<DryRunTriaged['does'], string> = {

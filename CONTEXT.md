@@ -89,8 +89,12 @@ The Conductor's own clone of origin, which no sandbox mounts. It fetches the bas
 _Avoid_: mirror, base clone, safe clone
 
 **Run clone**:
-The clone each ticket's agent works in, `.sandcastle/runs/<ticket>/clone`: a copy of the trusted clone that the host sets up before any sandbox sees it, kept until the ticket closes so a resume finds the agent's work as it left it. The agent runs on its own checkout, with no worktree, and what it plants in its `.git` reaches no other run and no decision of the host.
+The clone each ticket's agent works in, `.sandcastle/runs/<ticket>/clone`: a copy of the trusted clone that the host sets up before any sandbox sees it, kept until the ticket closes so a resume finds the agent's work as it left it. The agent runs on its own checkout, with no worktree, and what it plants in its `.git` reaches no other run and no decision of the host. The closing removes it once the Conductor merged; the clone of a ticket a person closed goes in the clone cleanup.
 _Avoid_: worktree (for the agent's place), sandbox clone, workspace
+
+**Clone cleanup**:
+What each tick does as it starts with the run clone of a ticket a person closed, by merging its pull request or by hand, which no closing of the Conductor's removes. A ticket closed, with no closing left unfinished in the journal, under no brake and not another tick's, loses its run clone, its walks and the commit the trusted clone kept for it once all the clone's work is on the base: nothing left uncommitted, no stash, and no commit of its local branches or of its `HEAD` whose patch the base lacks, as `git cherry` finds it, so a merge and a rebase both count and a squash of several commits does not, and no merge commit the base lacks, which `git cherry` leaves out. Every git command runs in the clone through the host's guard, and one that fails keeps it. A clone with work off the base is kept, whatever its age, and the doctor names it with its size; a person decides. The journal stays, and so does the ticket's branch on origin, which is the person's who closed it. A ticket reopened after the cleanup is launched again in a clone made anew. A failure on one clone fails no tick and stops the cleanup of no other; the dry run says what the cleanup would remove and keep.
+_Avoid_: sweep (that is what a dead tick left), garbage collection, prune
 
 **Safe git dir**:
 A clone's git dir that holds only what git makes there, so a git command of the host may run in it: no link, FIFO, socket or device, no list or name of another repository, no folder closed to the host, and, in a clone the host made, no submodule. The project's git hooks are left out, since no sandbox may write them. Anything else is an agent's doing, and the ticket goes to `needs-decision` with its path.
@@ -138,11 +142,11 @@ The decision of which tickets a tick takes and why it leaves out the others, mad
 _Avoid_: scheduling, dispatch, selection
 
 **Dry run**:
-A tick run with `--dry-run`, which its output calls a «tick en seco»: it lists the tickets, reads the journal and says what a tick would do with each, and which untriaged issues it would triage, and does nothing of it. Which tickets it says a tick would take, and why it would leave out the others, is the tick's own admission. It writes nothing on the tracker, in the journal or anywhere else on the host, takes no lock and sweeps nothing; it reads the locks only to say which tickets and slots a live tick holds.
+A tick run with `--dry-run`, which its output calls a «tick en seco»: it lists the tickets, reads the journal and says what a tick would do with each, and which untriaged issues it would triage, and which run clones the clone cleanup would remove and keep, and does nothing of it. Which tickets it says a tick would take, and why it would leave out the others, is the tick's own admission. It writes nothing on the tracker, in the journal or anywhere else on the host, takes no lock and sweeps nothing; it reads the locks only to say which tickets and slots a live tick holds.
 _Avoid_: simulation, preview, test tick
 
 **Doctor**:
-The command that checks, in order, what a project needs to tick: its JSON, its clone and trusted clone, whether git reaches origin with nobody at a terminal, its Claude token, the folders of its toolchains when it names any, there and on the clone's volume, its labels and pinned issue, Docker when it has run services, its launchd job and a dry run. Each check that fails comes with the command that fixes it, and any failure makes it exit with an error, so `init` ends with it. A launchd job written but not loaded is a note, not a failure, as is a label of the project GitHub has under other capitals, which the note names.
+The command that checks, in order, what a project needs to tick: its JSON, its clone and trusted clone, whether git reaches origin with nobody at a terminal, its Claude token, the folders of its toolchains when it names any, there and on the clone's volume, its labels and pinned issue, Docker when it has run services, its launchd job and a dry run. Each check that fails comes with the command that fixes it, and any failure makes it exit with an error, so `init` ends with it. A launchd job written but not loaded is a note, not a failure, as is a label of the project GitHub has under other capitals, which the note names, and each run clone the clone cleanup keeps, with its ticket, its size and why.
 _Avoid_: health check, diagnose, lint
 
 **Broken configuration**:
@@ -151,7 +155,7 @@ _Avoid_: config failure (a failure is a verdict step), config error
 
 **Sweep**:
 Removing the run services, the stray processes and the declarations of sandbox runs that a tick which died left behind, as each tick starts. It never removes those of a run still going, in that tick or in another.
-_Avoid_: cleanup (that is the closing's)
+_Avoid_: cleanup (that is the closing's, and the clone cleanup's)
 
 **Slot**:
 One of the tickets the Conductor may work at once, as many as the project's configuration allows. A ticket in `agent:review` or ready holds one while a tick works it; a ticket in `needs-decision` holds none. A ready ticket with no free slot waits until one frees, in the same tick or a later one. While its steps go on, a tick lists the tickets again every few minutes, so a ticket that reaches `agent:review` or becomes ready meanwhile takes a slot that frees in that same tick.

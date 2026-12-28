@@ -4,6 +4,7 @@
 import { isRead, type ActionsMinutesReading } from './actions-minutes.ts';
 import { PAUSE_LABEL } from './brake.ts';
 import { summaryPrefix, tickEndedLine } from './host-files.ts';
+import type { CleanupReport } from './closed-clones.ts';
 import type { Moved, TickReport } from './moves.ts';
 import { describeState, isState } from './ticket.ts';
 import { strayLine, type StrayKill } from './stray-processes.ts';
@@ -117,6 +118,25 @@ const UNPLANNED: Record<TriageUnplanned['cause'], string> = {
   journal: 'the triage journal could not be read',
 };
 
+/** On one line, whatever it holds. */
+const oneLine = (text: string) => text.replaceAll(/\s*\n\s*/gu, ' ').trim();
+
+/** What the cleanup of the clones of closed tickets did (jhancarlosmj/conductor#87). */
+const cleanupLines = (prefix: string, cleanup: CleanupReport): string[] => [
+  ...cleanup.removed.map(
+    (ticket) => `${prefix}#${ticket} clone removed: closed by a person, its work on the base`,
+  ),
+  ...cleanup.kept.map(
+    ({ ticket, why }) =>
+      `${prefix}#${ticket} clone kept, its work is not all on the base: ${oneLine(why)}`,
+  ),
+  ...cleanup.failed.map(({ ticket, why }) =>
+    ticket === null
+      ? `${prefix}cleanup of closed tickets' clones failed: ${oneLine(why)}`
+      : `${prefix}#${ticket} clone not cleaned, the next tick tries again: ${oneLine(why)}`,
+  ),
+];
+
 /**
  * The lines of a tick that did not run, since its GitHub App has no token, and
  * `why` (ADR 0019): the Conductor writes on GitHub as its App or not at all.
@@ -175,6 +195,7 @@ export const tickSummary = ({
     lines.push(`${prefix}no ready ticket`);
   }
   if (report.triage) lines.push(...triageLines(prefix, report.triage));
+  if (report.cleanup) lines.push(...cleanupLines(prefix, report.cleanup));
   for (const kill of strays) lines.push(`${prefix}${strayLine(kill)}`);
   return lines;
 };

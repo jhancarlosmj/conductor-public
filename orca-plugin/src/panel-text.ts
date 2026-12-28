@@ -76,10 +76,16 @@ const whereNow = (board: Board, number: number, state: ColumnId): string | null 
  * the tick left it (jhancarlosmj/conductor#43). The summary is history: a person or a later
  * tick may have moved the ticket since, and the board below would show another state. Only
  * a board read after the tick ended can tell, so an older one leaves the lines as printed.
+ * A tick prints a line for each step it takes on a ticket, and one it reviews and launches
+ * again takes several: only the last says where the tick left it, so only that one shows.
  */
 export const summaryText = (tick: LastTick, board: Board | null): string => {
   const current = board !== null && tick.at !== null && board.readAt >= tick.at ? board : null;
+  const lastMoves = new Map(
+    tick.summary.flatMap((line) => (line.move ? [[line.move.ticket, line] as const] : [])),
+  );
   return tick.summary
+    .filter((line) => !line.move || lastMoves.get(line.move.ticket) === line)
     .map(({ text, move }) => {
       const now = move && current ? whereNow(current, move.ticket, move.state) : null;
       return now === null ? text : `${text} · ${now}`;

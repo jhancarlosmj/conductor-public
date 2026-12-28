@@ -41,8 +41,8 @@ import {
   type TriageFilter,
 } from './triage-filter.ts';
 
-/** The comment being written on each issue, kept while a triage fails. */
-const drafts = atom<Record<number, string>>({});
+/** The comment being written on each issue, kept while a triage fails and when Orca reloads the panel. */
+const drafts = atom<Record<number, string>>('triageDrafts', {});
 /** The issues whose triage is on its way. */
 const sending = atom<Record<number, boolean>>({});
 /** Why the last triage of each issue failed. */

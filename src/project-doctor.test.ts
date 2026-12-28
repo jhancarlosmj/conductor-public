@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
 import { APP_PERMISSIONS, type ApiResponse, type GitHubApi } from './github-app.ts';
-import { tokenFile, trustedCloneDir } from './host-files.ts';
+import { keptClonesDir, runDir, tokenFile, trustedCloneDir } from './host-files.ts';
 import { projectLabels } from './labels.ts';
 import { launchdLabel, PINNED_TITLE, type Gh } from './project-setup.ts';
 import { plistOf } from './project-init.ts';
@@ -335,6 +335,48 @@ describe('conductor doctor (#49)', () => {
       ]),
     );
     expect(said).toContain('✓ origin/main tiene la política .conductor/policy.json.');
+  });
+
+  it('names each clone of a closed ticket a tick keeps, with its size and why, as a note (#87)', async () => {
+    const at = await place();
+    for (const ticket of [12, 30]) {
+      await mkdir(join(runDir(at.clonePath, ticket), 'clone'), { recursive: true });
+      await writeFile(join(runDir(at.clonePath, ticket), 'clone', 'big.bin'), 'x'.repeat(4096));
+    }
+    await mkdir(keptClonesDir(at.clonePath), { recursive: true });
+    const keep = (ticket: number, why: string) =>
+      writeFile(
+        join(keptClonesDir(at.clonePath), `${ticket}.json`),
+        JSON.stringify({ ticket, why, at: '2026-12-27T09:00:00.000Z' }),
+      );
+    await keep(12, 'tiene un stash');
+    await keep(30, 'la rama `agent/30` tiene commits que no están en `main`');
+    // A record whose clone a person already removed names nothing.
+    await keep(44, 'tiene cambios sin commit');
+
+    const checks = await at.doctor();
+
+    expect(failed(checks)).toEqual([]);
+    expect(checks.map((check) => check.id).slice(0, 3)).toEqual([
+      'config',
+      'clones',
+      'kept-clones',
+    ]);
+    const note = checks.find((check) => check.id === 'kept-clones');
+    expect(note?.status).toBe('note');
+    expect(note?.says).toBe(
+      'Los ticks conservan los clones de 2 tickets cerrados, porque su trabajo no está todo en `main`: decide tú si sobran.',
+    );
+    expect(note?.detail).toEqual([
+      expect.stringMatching(
+        new RegExp(`^#12 \\(\\d+ KB, ${runDir(at.clonePath, 12)}\\): tiene un stash\\.$`, 'u'),
+      ),
+      expect.stringMatching(
+        /^#30 \(\d+ KB, .*\): la rama `agent\/30` tiene commits que no están en `main`\.$/u,
+      ),
+    ]);
+    expect(note?.fix).toBeUndefined();
+    expect(text(checks)).toContain('· Los ticks conservan los clones de 2 tickets cerrados');
   });
 
   it('a JSON path works as well as a name', async () => {

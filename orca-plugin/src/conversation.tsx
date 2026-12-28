@@ -57,8 +57,8 @@ const reading = new Set<number>();
 const wholePosts = atom<Record<string, boolean>>({});
 /** What reading each ticket's conversation last gave. */
 const threadReads = atom<Record<number, Answer<Conversation>>>({});
-/** The comment being written on each ticket, kept while a post fails. */
-const drafts = atom<Record<number, string>>({});
+/** The comment being written on each ticket, kept while a post fails and when Orca reloads the panel. */
+const drafts = atom<Record<number, string>>('conversationDrafts', {});
 /** Why the last comment on each ticket was not posted. */
 const commentProblems = atom<Record<number, string>>({});
 /** The tickets whose comment or hand-back is on its way. */

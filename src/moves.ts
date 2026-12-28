@@ -9,6 +9,7 @@
 import { homedir } from 'node:os';
 import type { ActionsMinutesReading } from './actions-minutes.ts';
 import type { AgentOutcome } from './agent-runner.ts';
+import type { CleanupReport } from './closed-clones.ts';
 import type { ProjectConfig } from './config.ts';
 import { IgnoredFileError } from './ignored-files.ts';
 import { callFor, unmentioned } from './mentions.ts';
@@ -48,6 +49,8 @@ export interface TickReport {
   readonly heldForMinutes?: readonly number[];
   /** Present only when the triage did or found something (jhancarlosmj/conductor#57). */
   readonly triage?: TriageReport;
+  /** Present only when the cleanup of closed tickets' clones did or found something (jhancarlosmj/conductor#87). */
+  readonly cleanup?: CleanupReport;
 }
 
 /**

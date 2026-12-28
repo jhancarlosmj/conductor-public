@@ -80,7 +80,7 @@ import {
 // it has no code, so the import leaves nothing in what Orca runs.
 import type {} from './plugin-requests.ts';
 import { excerpt } from './excerpt.ts';
-import { firstProject, nextProjectEpoch, projectEpoch } from './project-epoch.ts';
+import { firstProject, nextProjectEpoch, projectEpoch, shownProject } from './project-epoch.ts';
 import { ProjectPicker, waitsForChoice } from './project-picker.tsx';
 import { choose, isOpen } from './fold.ts';
 import { WholeButton } from './whole.tsx';
@@ -169,6 +169,16 @@ const columnsOpen = atom<Partial<Record<ColumnId, boolean>>>(
   { persist: 'plugin' },
 );
 const selected = atom<number | null>(null);
+/**
+ * The ticket last opened and the project it is of, kept across runs of the panel. Orca loads
+ * the panel again when its files change, and keeps the tab but not `selected`: without this
+ * the Ticket tab waited for ever for a ticket nobody was reading.
+ */
+const openTicket = atom<{ readonly project: string; readonly number: number } | null>(
+  'openTicket',
+  null,
+  { persist: 'plugin' },
+);
 const detail = atom<TicketDetail | null>(null);
 const detailProblem = atom<string | null>(null);
 /**
@@ -303,6 +313,7 @@ function showProject(path: string): void {
   set(live, null);
   set(liveProblem, null);
   set(selected, null);
+  set(openTicket, null);
   set(detail, null);
   set(detailProblem, null);
   if (read(tab) === 'ticket') set(tab, 'board');
@@ -352,11 +363,17 @@ function projectNotice(project: ProjectChoice): string | null {
 }
 
 function open(number: number): void {
+  set(openTicket, { project: shownProject(), number });
+  set(tab, 'ticket');
+  showTicket(number);
+}
+
+/** Reads the detail of `number` for the Ticket tab, whichever tab shows. */
+function showTicket(number: number): void {
   const alreadyShown = read(selected) === number;
   if (!alreadyShown) set(detail, null);
   conversationOpening(number, alreadyShown);
   set(selected, number);
-  set(tab, 'ticket');
   void loadDetail(number);
 }
 
@@ -420,6 +437,8 @@ export function setup(ctx: PanelContext): void {
     set(chosen, projectConfig);
     const cached = read(lastBoards)[projectConfig];
     if (read(board) === null && cached) set(board, cached);
+    const kept = read(openTicket);
+    if (kept?.project === projectConfig && read(selected) === null) showTicket(kept.number);
   });
   // Another project configured, in the picker or in Settings: its own last board shows
   // while its board is read, never the last project's.
@@ -1052,6 +1071,8 @@ export default function Panel() {
   const detailError = read(detailProblem);
   const listing = read(projects);
   const project = read(chosen);
+  // The tab outlives a reload of the panel; with no ticket to show in it, the board shows.
+  const shownTab = number === null && read(tab) === 'ticket' ? 'board' : read(tab);
   // With none chosen, the picker says what to do, and the worker's «Falta el proyecto» is
   // no news.
   const choosing = waitsForChoice(listing, project);
@@ -1109,7 +1130,7 @@ export default function Panel() {
       <StopNotices boardValue={boardValue} liveValue={liveValue} />
       <Overview boardValue={boardValue} liveValue={liveValue} />
       <Separator />
-      <Tabs label="Vista" value={read(tab)} onChange={(value) => set(tab, value)}>
+      <Tabs label="Vista" value={shownTab} onChange={(value) => set(tab, value)}>
         <Tab value="board" label="Tablero" icon="layers">
           {boardValue ? (
             <BoardView value={boardValue} />

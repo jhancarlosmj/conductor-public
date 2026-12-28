@@ -18,6 +18,7 @@ import {
   loadTickConfig,
   type Notifier,
 } from './broken-config.ts';
+import { HostClosedCloneReads, HostClosedClones } from './closed-clones.ts';
 import { projectConfigPath, type ProjectConfig } from './config.ts';
 import { refuseAsEntryPoint } from './entry-point.ts';
 import { describeDryRun, dryRun, readOnlyJournal, readOnlyTriageJournal } from './dry-run.ts';
@@ -46,6 +47,7 @@ import { GitHubActionsUsage } from './trackers/github-actions-minutes.ts';
 import { GitHubTracker } from './trackers/github.ts';
 import { FileTriageJournal } from './triage-journal.ts';
 import { GitWiki } from './wiki.ts';
+import { trustedClone } from './trusted-clone.ts';
 
 /** The host's slots for a dry run, read only: none without a cap in host.json (#51). */
 const hostOf = (cap: number | null, home: string) =>
@@ -134,6 +136,12 @@ export const main = async (
         },
         held: heldLocks(locksDir(config.clonePath)),
         ...hostOf(await readHostCap(hostFolder(home)), home),
+        // The clones of closed tickets, judged on the base the trusted clone holds,
+        // with no fetch, no lock and nothing moved (jhancarlosmj/conductor#87).
+        closedClones: new HostClosedCloneReads({
+          ...config,
+          trusted: trustedClone(config, new FileLocks(locksDir(config.clonePath))),
+        }),
         // Read as the review reads it; the locks are only named, never taken here.
         branchTip: (ticket, branch) =>
           new GitRepository({
@@ -224,6 +232,8 @@ const appTick = async (config: ProjectConfig, app: AppWrites, home: string): Pro
       runner: sandbox,
       journal: new FileTriageJournal(triageJournalDir(config.clonePath)),
     },
+    // As the tick starts, the clones of the tickets a person closed (jhancarlosmj/conductor#87).
+    closedClones: new HostClosedClones({ ...config, trusted: trustedClone(config, locks) }),
     locks,
     ...(hostSlots ? { hostSlots } : {}),
     ...(config.wiki

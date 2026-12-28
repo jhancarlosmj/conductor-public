@@ -3,6 +3,9 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { labelNamed } from '../src/labels.ts';
+import { MemoryLocks } from '../src/lock.ts';
+import { removeTicketFiles } from '../src/repository.ts';
+import { hasTrustedClone, trustedClone } from '../src/trusted-clone.ts';
 
 const run = promisify(execFile);
 
@@ -90,6 +93,36 @@ export const addBlocker = async (repo: string, blocked: number, blocker: number)
     '-F',
     `issue_id=${id}`,
   );
+};
+
+/**
+ * Remove what `tickets` left in the clone CONDUCTOR_TEST_CLONE names, when it
+ * names one: each ticket's own clone, its walks and the commit the trusted
+ * clone kept for it, as the closing does, and nothing on origin (#87). The
+ * suites close their tickets directly, so no tick's cleanup ever does it for
+ * them. Every suite that opens tickets in CONDUCTOR_TEST_REPO calls it in an
+ * afterAll, which runs when its tests fail too (test/test-clones.test.ts
+ * checks that each does). A ticket that fails does not stop the others; the
+ * first failure is thrown once all have been tried.
+ */
+export const removeTestClones = async (
+  tickets: readonly number[],
+  clonePath = process.env['CONDUCTOR_TEST_CLONE'],
+): Promise<void> => {
+  if (!clonePath) return;
+  // With no trusted clone there is no ref to forget, and none is made for it.
+  const trusted = hasTrustedClone({ clonePath })
+    ? trustedClone({ clonePath, baseBranch: 'unused' }, new MemoryLocks())
+    : { forget: async () => undefined };
+  const errors: unknown[] = [];
+  for (const ticket of tickets) {
+    try {
+      await removeTicketFiles(clonePath, trusted, ticket);
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+  if (errors.length) throw errors[0];
 };
 
 export const closeIssue = (repo: string, number: number) =>

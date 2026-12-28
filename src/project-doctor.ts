@@ -10,6 +10,8 @@
 // repository with ADR 0019's permissions and no `workflows`, and
 // trustedAuthors does not name the App (#62); its base holds a policy that loads, and while it does not, the
 // pull request of the starter policy that init opened is named (#70);
+// each clone of a closed ticket the ticks keep, since its work is not all on
+// the base, is a note with its size and why (#87);
 // Docker answers, for a project with run services, the only part
 // that needs it; the launchd job is written, and whether it is loaded; a
 // dry run ends. Each check that fails says the command that fixes it. A
@@ -42,7 +44,8 @@ import {
   type AppIdentity,
   type GitHubApi,
 } from './github-app.ts';
-import { appKeyPath, hostFolder, isOldJob, tokenFile } from './host-files.ts';
+import { describeSize, folderKib, readKeptClones } from './closed-clones.ts';
+import { appKeyPath, hostFolder, isOldJob, runDir, tokenFile } from './host-files.ts';
 import {
   HTTPS_LOGIN_COMMAND,
   keychainCommands,
@@ -132,6 +135,7 @@ export interface DoctorOptions {
 export type DoctorCheckId =
   | 'config'
   | 'clones'
+  | 'kept-clones'
   | 'origin'
   | 'token'
   | 'toolchains'
@@ -235,6 +239,36 @@ const checkClones = (config: ProjectConfig): DoctorCheck => {
   }
   const says = `No hay clon en ${config.clonePath}${trusted ? '.' : ', ni clon de confianza.'}`;
   return fail('clones', says, initCommand(config));
+};
+
+/**
+ * The clones of closed tickets the ticks keep, since their work is not all on
+ * the base (closed-clones.ts, #87): a note naming each ticket, with the size
+ * of its folder and why. No tick removes them, so a person decides; the doctor
+ * removes nothing and gives no command that would.
+ */
+const checkKeptClones = async (config: ProjectConfig): Promise<DoctorCheck[]> => {
+  const kept = await readKeptClones(config.clonePath);
+  if (!kept.length) return [];
+  const detail: string[] = [];
+  for (const { ticket, why } of kept) {
+    const folder = runDir(config.clonePath, ticket);
+    const kib = await folderKib(folder);
+    const size = kib === null ? 'tamaño desconocido' : describeSize(kib);
+    detail.push(`#${ticket} (${size}, ${folder}): ${why.replace(/\.$/u, '')}.`);
+  }
+  const clones =
+    kept.length === 1
+      ? 'el clon de 1 ticket cerrado'
+      : `los clones de ${kept.length} tickets cerrados`;
+  return [
+    {
+      id: 'kept-clones',
+      status: 'note',
+      says: `Los ticks conservan ${clones}, porque su trabajo no está todo en \`${config.baseBranch}\`: decide tú si sobran.`,
+      detail,
+    },
+  ];
 };
 
 /**
@@ -911,6 +945,7 @@ export const doctorProject = async (
         )
       : ok('config', `${configPath} carga.`),
     checkClones(config),
+    ...(await checkKeptClones(config)),
     ...(await checkOrigin(config, options, probes)),
     await checkToken(config),
     ...(await checkToolchains(config, configPath)),

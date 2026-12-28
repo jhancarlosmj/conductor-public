@@ -543,6 +543,44 @@ class TrustedGit implements TrustedOperations {
     await hostGit(runClone(to), [...HOST_FETCH, this.#path, `+${ref}:${ref}`], this.#options());
   }
 
+  /**
+   * The base as the clone last fetched it, or null when it has none: it
+   * fetches nothing and makes no clone, so the dry run can read it.
+   */
+  async readBase(): Promise<string | null> {
+    if (!existsSync(this.#place.gitDir)) return null;
+    const sha = await this.#git('rev-parse', '--verify', '--quiet', `${this.#baseRef}^{commit}`)
+      .then((out) => out.trim())
+      .catch((error: unknown) => {
+        if (error instanceof GitFailedError) return '';
+        throw error;
+      });
+    return SHA.test(sha) ? sha : null;
+  }
+
+  /**
+   * Whether the commit `sha` of the run's clone at `from` holds a change the
+   * base `base` lacks, as `git cherry` finds it: a commit merged or rebased
+   * onto the base has its patch there. `git cherry` leaves merge commits out,
+   * and one can hold work of its own, such as a conflict resolved, so a merge
+   * commit the base does not hold counts as off it. It runs in that clone, walked first
+   * (host-git.ts), and reads the base from this clone's objects through
+   * GIT_ALTERNATE_OBJECT_DIRECTORIES, for that one command, so it writes
+   * nothing in either clone and the run's clone needs no fetch of the base.
+   */
+  async offBase(from: string, base: string, sha: string): Promise<boolean> {
+    for (const commit of [base, sha]) {
+      if (!SHA.test(commit)) throw new Error(`${JSON.stringify(commit)} is not a sha`);
+    }
+    const git = (...args: string[]) =>
+      hostGit(runClone(from), args, {
+        ...this.#options(),
+        env: { GIT_ALTERNATE_OBJECT_DIRECTORIES: join(this.#place.gitDir, 'objects') },
+      });
+    if ((await git('rev-list', '--merges', '--max-count=1', sha, `^${base}`)).trim()) return true;
+    return (await git('cherry', base, sha)).split('\n').some((line) => line.startsWith('+'));
+  }
+
   /** The command a person runs on the host to export the commit `sha` to its standard output. */
   exportCommand(sha: string): string {
     if (!SHA.test(sha)) throw new Error(`${JSON.stringify(sha)} is not a sha`);
@@ -860,6 +898,25 @@ export class TrustedClone implements TrustedOperations {
 
   sendBase(to: string): Promise<void> {
     return this.#locked((git) => git.sendBase(to));
+  }
+
+  /**
+   * The base as the clone last fetched it, or null when it has none. It takes
+   * no lock, as the dry run takes none: only the host writes that ref, and
+   * only fetchBase drops objects (#collectGarbage).
+   */
+  readBase(): Promise<string | null> {
+    return this.#git.readBase();
+  }
+
+  /**
+   * Whether the commit `sha` of the run's clone at `from` holds a change the
+   * base `base` lacks (`git cherry`), read with this clone's objects beside
+   * that clone's own. It writes nothing and takes no lock: a gc that drops an
+   * object meanwhile makes it throw, never answer wrong.
+   */
+  offBase(from: string, base: string, sha: string): Promise<boolean> {
+    return this.#git.offBase(from, base, sha);
   }
 
   /**

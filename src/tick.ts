@@ -44,12 +44,15 @@
 // it back (jhancarlosmj/conductor#31). A project with a budget of Actions
 // minutes has them read once, as the tick starts, and every step shares that
 // reading: with fewer left than the reserve, no pull request opens
-// (jhancarlosmj/conductor#47, ADR 0015).
+// (jhancarlosmj/conductor#47, ADR 0015). As it starts, before any step, a tick
+// removes the clones of the tickets a person closed with all their work on the
+// base, and keeps the others (closed-clones.ts, jhancarlosmj/conductor#87).
 import { ActionsMinutesGate, readActionsMinutes } from './actions-minutes.ts';
 import { admitQueue, closingsOf, orphanOf, readSlots } from './admission.ts';
 import { attempt, type AskingRecord, type ResumableRecord } from './attempt.ts';
 import { Brake, BrakeError, braked } from './brake.ts';
 import { close } from './close.ts';
+import { cleanClosedClones, cleanupDidSomething } from './closed-clones.ts';
 import { slotsOf } from './config.ts';
 import type { TickDeps } from './deps.ts';
 import { UnsafeGitDirError, type UnsafeKind } from './safe-git-dir.ts';
@@ -113,13 +116,19 @@ export const tick = async (given: TickDeps, options: TickOptions = {}): Promise<
 
   // Beside the tickets, holding no slot (jhancarlosmj/conductor#57).
   const triaging = runTriage(deps, brake);
+  const locks = deps.locks ?? new MemoryLocks();
+  // As the tick starts, before any step: the clones of tickets a person closed
+  // (jhancarlosmj/conductor#87). It never throws, and fails no tick.
+  const cleanup = deps.closedClones
+    ? await cleanClosedClones(deps.tracker, deps.journal, deps.closedClones, brake, locks)
+    : null;
 
   const untouched: Untouched[] = [];
   const closed: number[] = [];
   const brakedTickets: number[] = [];
   const { moved, errors } = await runTick(
     deps,
-    deps.locks ?? new MemoryLocks(),
+    locks,
     async (ticket, step) => {
       try {
         return await step(braked(deps, brake, ticket));
@@ -149,6 +158,7 @@ export const tick = async (given: TickDeps, options: TickOptions = {}): Promise<
     ...(gate ? { actionsMinutes: gate.reading } : {}),
     ...(gate?.held().length ? { heldForMinutes: gate.held() } : {}),
     ...(triaged && triageDidSomething(triaged) ? { triage: triaged } : {}),
+    ...(cleanup && cleanupDidSomething(cleanup) ? { cleanup } : {}),
   };
   if (errors.length) throw new TickError(errors, report);
   return report;
