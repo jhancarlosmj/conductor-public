@@ -227,12 +227,9 @@ describe('the package npm publishes (#68)', () => {
     expect(JSON.parse(await readFile(join(bundled, 'package.json'), 'utf8')).version).toBe(
       own.dependencies['@ai-hero/sandcastle'],
     );
-    for (const file of ['unpin-tree.js', 'read-env-file.js']) {
-      await expect(access(join(bundled, 'dist', file))).resolves.toBe(undefined);
-    }
+    await expect(access(join(bundled, 'dist', 'unpin-tree.js'))).resolves.toBe(undefined);
     const index = await readFile(join(bundled, 'dist', 'index.js'), 'utf8');
-    expect(index).toContain("import { ENV_FILE_KEYS, readEnvFile } from './read-env-file.js';");
-    expect(body(index, 'var resolveEnv =')).toContain('readEnvFile(repoDir)');
+    expect(body(index, 'var resolveEnv =')).toContain('ENV_FILE_KEYS.has(key)');
     // The one Sandcastle of the install is the bundled one.
     await expect(access(join(at, 'node_modules', '@ai-hero'))).rejects.toThrow();
     const lock = JSON.parse(await readFile(join(at, 'package-lock.json'), 'utf8')) as {

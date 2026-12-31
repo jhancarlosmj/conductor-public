@@ -1,0 +1,192 @@
+diff --git a/dist/chunk-57DY4VGM.js b/dist/chunk-57DY4VGM.js
+index 3f814f37a782f81bd984db68171e143e84d21c50..eb6fb9eb875dd7d5499a3df8219e2befbbafb6c5 100644
+--- a/dist/chunk-57DY4VGM.js
++++ b/dist/chunk-57DY4VGM.js
+@@ -1,4 +1,5 @@
+ import { createRequire } from 'node:module';
++import { unpinTree } from './unpin-tree.js';
+ import { isGone, nextPollMs, procChildrenFile, startTimeOf, procStatFile, movedRoot } from './chunk-JZUEJWYZ.js';
+ import { registerShutdown } from './chunk-EXYXBRCX.js';
+ import { readFileSync, renameSync, rmSync } from 'fs';
+@@ -17,6 +18,8 @@ var registerNativeSandboxShutdown = (killAll, dirs) => registerShutdown(() => {
+     renameSync(dirs.root, movedRoot(dirs));
+   });
+   bestEffort(() => {
++    // Local patch: out of reach now, so undo what keeps any of it from going.
++    unpinTree(dirs.closing);
+     rmSync(dirs.closing, { recursive: true, force: true });
+   });
+ });
+@@ -117,6 +120,8 @@ var registerBwrapShutdown = (live, root) => registerShutdown(() => {
+   );
+   if (gone) {
+     bestEffort(() => {
++      // Local patch: undo what keeps any of it from going.
++      unpinTree(root);
+       rmSync(root, { recursive: true, force: true });
+     });
+   }
+diff --git a/dist/chunk-ACUR4GGC.js b/dist/chunk-ACUR4GGC.js
+index 63931630c1a0c2cde9fa951b072d6cbd1392529d..1e76062544635c175febefc2439e0771bc138986 100644
+--- a/dist/chunk-ACUR4GGC.js
++++ b/dist/chunk-ACUR4GGC.js
+@@ -1,4 +1,5 @@
+ import { createRequire } from 'node:module';
++import { unpinTree } from './unpin-tree.js';
+ import { execHostShell, watchProcessTree } from './chunk-F5H5UOW2.js';
+ import { isNativeSandboxProvider } from './chunk-BSWESKHQ.js';
+ import { patchGitMountsForWindows, SANDBOX_REPO_DIR, removeMountTempDirs, normalizeMounts, makeSandboxFromHandle } from './chunk-GD4AUC4B.js';
+@@ -1038,6 +1039,8 @@ var deleteMoved = (moved) => Effect_exports.gen(function* () {
+     return;
+   }
+   const fs = yield* FileSystem_exports.FileSystem;
++  // Local patch: moved aside, out of reach, so undo what keeps any of it from going.
++  yield* Effect_exports.sync(() => unpinTree(moved.value));
+   yield* fs.remove(moved.value, { recursive: true, force: true }).pipe(
+     Effect_exports.catchAll(
+       (e) => Console_exports.warn(`Could not delete ${moved.value}: ${e.message}`)
+diff --git a/dist/chunk-JZUEJWYZ.js b/dist/chunk-JZUEJWYZ.js
+index 8e9bebb403bb9c19920493a1ee3e40c72f6b4c32..5ffa238db86ec3f39628b8f0b1462aa1e8865a36 100644
+--- a/dist/chunk-JZUEJWYZ.js
++++ b/dist/chunk-JZUEJWYZ.js
+@@ -1,4 +1,5 @@
+ import { createRequire } from 'node:module';
++import { unpinTree } from './unpin-tree.js';
+ import { resolveUserMounts } from './chunk-GD4AUC4B.js';
+ import { forEachLine } from './chunk-Z26UMIFH.js';
+ import { SeatbeltError, FileSystem_exports, CopyError } from './chunk-2GRTS76N.js';
+@@ -181,6 +182,8 @@ var makePrivateDirs = Effect_exports.gen(function* () {
+ var removePrivateDirs = (dirs) => Effect_exports.gen(function* () {
+   const fs = yield* FileSystem_exports.FileSystem;
+   yield* fs.rename(dirs.root, movedRoot(dirs)).pipe(Effect_exports.ignore);
++  // Local patch: out of reach now, so undo what keeps any of it from going.
++  yield* Effect_exports.sync(() => unpinTree(dirs.closing));
+   yield* fs.remove(dirs.closing, { recursive: true }).pipe(Effect_exports.ignore);
+ });
+ var isWithin = (path, root) => root === "/" || path === root || path.startsWith(`${root}/`);
+diff --git a/dist/chunk-VR2S55VW.js b/dist/chunk-VR2S55VW.js
+index fbb9358888210f929bb47b8350e4612c0b440a10..1f88bee9f6c19affeeb73ff62603c302846932ee 100644
+--- a/dist/chunk-VR2S55VW.js
++++ b/dist/chunk-VR2S55VW.js
+@@ -1,4 +1,5 @@
+ import { createRequire } from 'node:module';
++import { unpinTree } from './unpin-tree.js';
+ import { hostPathToolchainRunsFromEnv, resolveIdentityMounts, hostPathToolchainFromEnv } from './chunk-JZUEJWYZ.js';
+ import { NativeSandboxUnavailableError } from './chunk-BSWESKHQ.js';
+ import { FileSystem_exports, BwrapError } from './chunk-2GRTS76N.js';
+@@ -207,6 +208,8 @@ var makePrivateDirs = Effect_exports.gen(function* () {
+ );
+ var removePrivateDirs = (dirs) => Effect_exports.gen(function* () {
+   const fs = yield* FileSystem_exports.FileSystem;
++  // Local patch: undo what keeps any of it from going.
++  yield* Effect_exports.sync(() => unpinTree(dirs.root));
+   yield* fs.remove(dirs.root, { recursive: true }).pipe(Effect_exports.orElse(() => Effect_exports.void));
+ });
+ var sandboxArgs = (options, dirs, userMounts) => Effect_exports.gen(function* () {
+diff --git a/dist/index.js b/dist/index.js
+index ee8a619b2bb521f9137303a14346eade1c428530..28e0545d79b6773f39e7bfdc21e6ba0fd556af09 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -896,6 +896,8 @@ var notPlainBecause = (before) => {
+   }
+   return before.nlink === 1 ? void 0 : "it has more than one hard link";
+ };
++// Local patch: the most of .sandcastle/.env the host reads, 1 MiB.
++var MAX_ENV_FILE_BYTES = 1024 * 1024;
+ var readSame = (checked) => {
+   const { filePath, dirPath, before, dirBefore } = checked;
+   const failed = (error) => readFailed(filePath, error);
+@@ -916,6 +918,9 @@ var readSame = (checked) => {
+       if (!unchanged) {
+         return yield* notPlain(filePath, "it changed as it was opened");
+       }
++      if (opened.size > MAX_ENV_FILE_BYTES) {
++        return yield* notPlain(filePath, "it is larger than 1 MiB");
++      }
+       return yield* fsCall((done) => {
+         readFile(fd, "utf8", done);
+       }, failed);
+@@ -955,13 +960,18 @@ var parseEnvFile = (repoDir) => Effect_exports.gen(function* () {
+   const entries = content.split("\n").map((line) => parseEnvLine(line)).filter((entry) => entry !== void 0);
+   return Object.fromEntries(entries);
+ });
++// Local patch (the Conductor's ADR 0007): the keys the host takes from
++// .sandcastle/.env, and no other: the Claude token, all the Conductor writes
++// there. A process a run left behind may rewrite the file, and any other key
++// it chose would reach the next sandbox. A key with no value takes nothing
++// from the host's own environment.
++var ENV_FILE_KEYS = /* @__PURE__ */ new Set(["CLAUDE_CODE_OAUTH_TOKEN"]);
+ var resolveEnv = (repoDir) => Effect_exports.gen(function* () {
+   const sandcastleEnv = yield* parseEnvFile(repoDir);
+   const result = {};
+   for (const [key, fileValue] of Object.entries(sandcastleEnv)) {
+-    const value = fileValue || (process.env[key] ?? "");
+-    if (value) {
+-      result[key] = value;
++    if (fileValue && ENV_FILE_KEYS.has(key)) {
++      result[key] = fileValue;
+     }
+   }
+   return result;
+diff --git a/dist/unpin-tree.js b/dist/unpin-tree.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..b7c03e44db749bf8c352beeecbcb8ed07e16c728
+--- /dev/null
++++ b/dist/unpin-tree.js
+@@ -0,0 +1,56 @@
++// Local patch (the Conductor's ADR 0007): Sandcastle moves each folder
++// a sandbox can write out of its reach before removing it
++// (mattpocock/sandcastle#1915), but a process the run left behind may have
++// flagged a file in it immutable, listed it so that it may not be deleted, or
++// closed a folder to its owner. The recursive removal then stops there and
++// leaves the folder behind. unpinTree undoes all of that, once the folder is
++// out of every sandbox's reach, so the removal that follows takes all of it.
++import { execFileSync } from 'child_process';
++
++var quietly = (command, args) => {
++  try {
++    execFileSync(command, args, { stdio: 'ignore' });
++  } catch {
++  }
++};
++
++/**
++ * A Python script that undoes, in one walk of the folder at its argument,
++ * whatever keeps any of it from going: on each folder, before it reads what
++ * is inside, and on each file, the flags, the access list and, for a folder,
++ * a mode that closes it to its owner. Separate passes of chflags -R and
++ * chmod -R each stop at a folder only a later pass opens. It follows no link.
++ */
++var UNPIN_TREE = [
++  'import ctypes, os, sys',
++  'libc = ctypes.CDLL(None, use_errno=True)',
++  'libc.acl_init.restype = ctypes.c_void_p',
++  'libc.acl_init.argtypes = [ctypes.c_int]',
++  'libc.acl_set_link_np.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.c_void_p]',
++  'empty = libc.acl_init(0)',
++  'def unpin(path, folder):',
++  '    try: os.chflags(path, 0, follow_symlinks=False)',
++  '    except OSError: pass',
++  '    libc.acl_set_link_np(os.fsencode(path), 0x100, empty)',
++  '    if folder:',
++  '        try: os.chmod(path, 0o700, follow_symlinks=False)',
++  '        except OSError: pass',
++  'unpin(sys.argv[1], True)',
++  'folders = [sys.argv[1]]',
++  'while folders:',
++  '    try: entries = list(os.scandir(folders.pop()))',
++  '    except OSError: continue',
++  '    for entry in entries:',
++  '        inner = entry.is_dir(follow_symlinks=False)',
++  '        unpin(entry.path, inner)',
++  '        if inner: folders.append(entry.path)'
++].join('\n');
++
++/** Undo what keeps any of the folder at `path` from going; follows no link, and throws nothing. */
++var unpinTree = (path) => {
++  if (process.platform === 'darwin') quietly('/usr/bin/python3', ['-I', '-c', UNPIN_TREE, path]);
++  // GNU chmod -R changes a folder before it reads it, and follows no link inside.
++  else if (process.platform !== 'win32') quietly('chmod', ['-R', 'u+rwx', path]);
++};
++
++export { unpinTree };

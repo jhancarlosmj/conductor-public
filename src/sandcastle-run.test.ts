@@ -7,6 +7,7 @@
 // so no host git command fetches into a clone a sandbox wrote, nor makes a
 // worktree there (ADR 0006).
 import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -17,7 +18,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ENV } from '../test/git-fixture.ts';
 import { RUN_STARTED, runNotesFileName } from './host-files.ts';
 import { runNotesWriter } from './run-notes.ts';
+import { cloneWorkAt } from './closed-clones.ts';
 import { reviewerOptions, watching } from './sandcastle-runner.ts';
+import { setUpCopy } from './site-copies.ts';
 
 const exec = promisify(execFile);
 
@@ -130,6 +133,34 @@ describe("Sandcastle's createSandbox(), as every run site calls it, and createWo
     await expect(git(clone, 'rev-parse', '--verify', '--quiet', 'FETCH_HEAD')).rejects.toThrow();
   });
 
+  it('leaves an empty .sandcastle/.env that no commit takes and no cleanup counts as work, in a project whose .gitignore does not name it (#88)', async () => {
+    const { clone } = await cloneBehindOrigin();
+    const project = join(dir, 'project');
+    await mkdir(project);
+    const sha = await git(clone, 'rev-parse', 'HEAD');
+    // A clone of a run that gets no token, so Sandcastle finds no file there.
+    await setUpCopy(project, clone, 'agent/9-upgrade', sha, 'store-fill');
+    const env = join(clone, '.sandcastle', '.env');
+    expect(existsSync(env)).toBe(false);
+
+    const sandbox = await createSandbox({
+      branchStrategy: { type: 'head' },
+      cwd: clone,
+      // A sandbox that mounts the clone, as seatbelt() does, run on the host.
+      sandbox: { ...noSandbox(), tag: 'bind-mount' } as never,
+    });
+    const work = await sandbox.exec(
+      'echo work > work.txt && git add -A && git commit --quiet -m work && git show --name-only --format= HEAD',
+    );
+    await sandbox.close();
+
+    // Made by Sandcastle and left there: the case this checks.
+    expect(await readFile(env, 'utf8')).toBe('');
+    expect(work.stdout.trim()).toBe('work.txt');
+    expect(await git(clone, 'status', '--porcelain')).toBe('');
+    expect(await cloneWorkAt(clone, 'main', async () => false)).toEqual({ inBase: true });
+  });
+
   it('makes a merge-to-head worktree on a temporary branch, with no fetch from origin', async () => {
     const { clone, originMain } = await cloneBehindOrigin();
 
@@ -147,7 +178,13 @@ describe("Sandcastle's createSandbox(), as every run site calls it, and createWo
     const { clone } = await cloneBehindOrigin();
     await git(clone, 'push', '--quiet', 'origin', 'HEAD:refs/heads/agent/9-reused');
     const strategy = { type: 'branch', branch: 'agent/9-reused' } as const;
-    await createWorktree({ cwd: clone, branchStrategy: strategy });
+    // Closed first: since 0.21.0 a branch's worktree belongs to one run at a
+    // time. A change left as it closes keeps the worktree; without it, the
+    // next one finds the worktree clean, and brings it up to date.
+    const first = await createWorktree({ cwd: clone, branchStrategy: strategy });
+    await writeFile(join(first.worktreePath, 'left.txt'), 'left\n');
+    await first.close();
+    await rm(join(first.worktreePath, 'left.txt'));
     expect((await hostCommands()).filter((args) => /\bfetch\b/.test(args))).toEqual([]);
 
     await createWorktree({ cwd: clone, branchStrategy: strategy });

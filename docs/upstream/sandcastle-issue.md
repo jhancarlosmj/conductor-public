@@ -1,9 +1,9 @@
 # Issue for mattpocock/sandcastle
 
-The text below is about the two parts of the Conductor's local patch that Sandcastle 0.20.0 still needs (ADR 0007). What was sent:
+The text below is about the two parts of the Conductor's local patch that Sandcastle 0.20.0 still needed (ADR 0007). What was sent, and what came of it:
 
-- **Part 1**, the removals that stop at a pinned file, as https://github.com/mattpocock/sandcastle/issues/1952.
-- **Part 2**, the read of `.sandcastle/.env`, lets a sandbox read files of the host. https://github.com/mattpocock/sandcastle/issues/1953 asked the maintainers for a private channel, with no details. Once they turned private reporting on, the details went out as the advisory GHSA-6jfc-x2rw-r8gx (https://github.com/mattpocock/sandcastle/security/advisories/GHSA-6jfc-x2rw-r8gx). This file was already public by then, in the public repository's first release, and the advisory says so.
+- **Part 1**, the removals that stop at a pinned file, as https://github.com/mattpocock/sandcastle/issues/1952. Still open, with no answer, and 0.21.0 changes nothing here.
+- **Part 2**, the read of `.sandcastle/.env`, lets a sandbox read files of the host. https://github.com/mattpocock/sandcastle/issues/1953 asked the maintainers for a private channel, with no details. Once they turned private reporting on, the details went out as the advisory GHSA-6jfc-x2rw-r8gx (https://github.com/mattpocock/sandcastle/security/advisories/GHSA-6jfc-x2rw-r8gx). This file was already public by then, in the public repository's first release, and the advisory says so. Sandcastle 0.21.0, of 28 December 2026, answers part of it: it reads the file only as a plain one, a `head` sandbox can no longer write it, and `DEVELOPER_DIR` in it no longer widens what `seatbelt()` lets a sandbox read. It still takes every key, still gives an empty one the host's own value, and sets no size limit, so the patch keeps those three.
 
 ---
 

@@ -228,12 +228,13 @@ async function loadBoard(): Promise<void> {
       // its ticket on GitHub moves no journal, so the board's read opens it again
       // (jhancarlosmj/conductor#36).
       const number = read(selected);
-      if (
-        number !== null &&
-        previous !== null &&
-        columnOf(previous, number) !== columnOf(answer.value, number)
-      ) {
-        void loadDetail(number);
+      if (number !== null && previous !== null) {
+        const column = columnOf(answer.value, number);
+        if (columnOf(previous, number) !== column) {
+          // One that ended while it was open is let go; one opened when done stays.
+          if (column === 'agent:done') releaseTicket();
+          else void loadDetail(number);
+        }
       }
     } else set(boardProblem, answer.problem);
   } catch (error) {
@@ -255,7 +256,8 @@ async function loadDetail(number: number): Promise<void> {
       conversationDetailRead(number, issue.ok && issue.value.state === 'needs-decision');
     } else set(detailProblem, answer.problem);
   } catch (error) {
-    if (epoch === projectEpoch()) set(detailProblem, (error as Error).message);
+    if (read(selected) !== number || epoch !== projectEpoch()) return;
+    set(detailProblem, (error as Error).message);
   }
 }
 
@@ -312,11 +314,7 @@ function showProject(path: string): void {
   set(boardProblem, null);
   set(live, null);
   set(liveProblem, null);
-  set(selected, null);
-  set(openTicket, null);
-  set(detail, null);
-  set(detailProblem, null);
-  if (read(tab) === 'ticket') set(tab, 'board');
+  releaseTicket();
   // Everything kept by ticket number was the last project's tickets'.
   forgetEveryConversation();
   forgetTriage();
@@ -375,6 +373,15 @@ function showTicket(number: number): void {
   conversationOpening(number, alreadyShown);
   set(selected, number);
   void loadDetail(number);
+}
+
+/** Leaves the Ticket tab with no ticket, and shows the board to a person who was in it. */
+function releaseTicket(): void {
+  set(selected, null);
+  set(openTicket, null);
+  set(detail, null);
+  set(detailProblem, null);
+  if (read(tab) === 'ticket') set(tab, 'board');
 }
 
 /** Whether any ticket's journal changed, appeared or went between two live views. */
@@ -438,7 +445,10 @@ export function setup(ctx: PanelContext): void {
     const cached = read(lastBoards)[projectConfig];
     if (read(board) === null && cached) set(board, cached);
     const kept = read(openTicket);
-    if (kept?.project === projectConfig && read(selected) === null) showTicket(kept.number);
+    if (kept?.project !== projectConfig || read(selected) !== null) return;
+    // A ticket already done is not opened again: nobody waits for anything of it.
+    if (cached && columnOf(cached, kept.number) === 'agent:done') releaseTicket();
+    else showTicket(kept.number);
   });
   // Another project configured, in the picker or in Settings: its own last board shows
   // while its board is read, never the last project's.

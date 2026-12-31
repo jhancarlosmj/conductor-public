@@ -1,7 +1,5 @@
-minimumReleaseAgeExclude:
-  - '@ai-hero/sandcastle@0.20.0'
-patchedDependencies:
-  '@ai-hero/sandcastle@0.20.0': patches/@ai-hero__sandcastle@0.20.0.patch
 # esbuild finds its binary in its @esbuild/<platform> package; its postinstall only checks it.
 allowBuilds:
   esbuild: false
+patchedDependencies:
+  '@ai-hero/sandcastle@0.21.0': patches/@ai-hero__sandcastle@0.21.0.patch

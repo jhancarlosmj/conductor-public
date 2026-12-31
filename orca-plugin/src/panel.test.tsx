@@ -913,6 +913,73 @@ test('the panel mounted again keeps the ticket the person had open', async () =>
   assert.equal(view.valueOf({ label: 'Vista' }), 'board');
 });
 
+/** The board of the fixture once #15 is done. */
+const boardWith15Done = (): Board => {
+  const fixture = boardFixture();
+  const card = fixture.columns.flatMap((column) => column.cards).find((c) => c.number === 15);
+  assert.ok(card);
+  return {
+    ...fixture,
+    columns: fixture.columns.map((column) => ({
+      ...column,
+      cards:
+        column.id === 'agent:done'
+          ? [card, ...column.cards]
+          : column.cards.filter((c) => c.number !== 15),
+    })),
+  };
+};
+
+test('the open ticket is let go once the board sees it done', async () => {
+  const host = mockHost({
+    requests: {
+      'board.get': boards(boardFixture(), boardWith15Done()),
+      'live.next': following([]),
+      'ticket.get': () => ({ ok: true as const, value: detailFixture }),
+    },
+    settings: { projectConfig: '/projects/webapp.json' },
+  });
+  view = await mount(panel, { host });
+  await view.press({ type: 'ListItem', label: '#15 El agente tiene una pregunta' });
+  assert.equal(view.valueOf({ label: 'Vista' }), 'ticket');
+
+  await view.press({ label: 'Leer de nuevo' });
+  await view.settled();
+  assert.equal(view.valueOf({ label: 'Vista' }), 'board');
+  assert.equal(view.find({ type: 'Tab', label: 'Ticket #15' }), null);
+  assert.equal(view.persisted.plugin['openTicket'], null);
+  assert.deepEqual(view.errors, []);
+});
+
+test('the panel mounted again does not open a ticket that was already done', async () => {
+  const asked: number[] = [];
+  const host = mockHost({
+    requests: {
+      'board.get': () => ({ ok: true as const, value: boardWith15Done() }),
+      'live.next': following([]),
+      'ticket.get': ({ number }: { number: number }) => {
+        asked.push(number);
+        return { ok: true as const, value: detailFixture };
+      },
+    },
+    settings: { projectConfig: '/projects/webapp.json' },
+  });
+  const project = '/projects/webapp.json';
+  view = await mount(panel, {
+    host,
+    persisted: {
+      plugin: {
+        openTicket: { project, number: 15 },
+        lastProjectBoard: { projectConfig: project, board: boardWith15Done() },
+      },
+    },
+  });
+  await view.settled();
+  assert.deepEqual(asked, []);
+  assert.equal(view.persisted.plugin['openTicket'], null);
+  assert.deepEqual(view.errors, []);
+});
+
 test('a folded column stays folded after a look at another tab', async () => {
   const host = mockHost({
     requests: {

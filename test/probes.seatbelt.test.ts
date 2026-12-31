@@ -57,8 +57,14 @@ import { protectedGitPaths } from '../src/sandbox-git.ts';
 import { agentOptions, reviewerOptions, watching } from '../src/sandcastle-runner.ts';
 import { browsersPath, siteSandbox } from '../src/site-sandbox.ts';
 import { RunSites, type RunSite } from '../src/run-site.ts';
+import type { SandboxRunDeclaration } from '../src/sandbox-runs.ts';
 import { TrustedCopies, type SiteCopy } from '../src/site-copies.ts';
-import type { RunSiteRequest } from '../src/site-roles.ts';
+import {
+  SITE_ROLES,
+  type RequestOf,
+  type RunSiteRequest,
+  type RunSiteRole,
+} from '../src/site-roles.ts';
 import { TrustedClone, trustedClone, trustedCommitTree } from '../src/trusted-clone.ts';
 import { ENV, GitFixture } from './git-fixture.ts';
 import { PLANT_SUBMODULE } from './plant-submodule.ts';
@@ -1137,7 +1143,9 @@ describe("the run's own clone inside seatbelt() (ADR 0006)", () => {
 describe('the declarations of sandbox runs inside seatbelt() (ADR 0010)', () => {
   let fixture: GitFixture;
   let runs: string;
-  const sites: { role: string; site: RunSite }[] = [];
+  const sites: { role: RunSiteRole; site: RunSite }[] = [];
+  /** Every role of the table, each of which the probe opens a site for. */
+  const ROLES = (Object.keys(SITE_ROLES) as RunSiteRole[]).sort();
 
   beforeAll(async () => {
     fixture = await GitFixture.create({ 'README.md': 'Sandbox runs\n' });
@@ -1175,16 +1183,19 @@ describe('the declarations of sandbox runs inside seatbelt() (ADR 0010)', () => 
       agentClones: clones,
     });
     const logs = await mkdtemp(join(tmpdir(), 'conductor-probe-log-'));
-    const requests: RunSiteRequest[] = [
-      { role: 'agent', ticket: 13, branch: 'agent/13-runs', log: join(logs, 'agent.log') },
-      {
+    // One request per role of SITE_ROLES: a role added to the table and not
+    // here fails the typecheck, so the probe cannot leave it out (#89).
+    const requests: { readonly [R in RunSiteRole]: RequestOf<R> } = {
+      agent: { role: 'agent', ticket: 13, branch: 'agent/13-runs', log: join(logs, 'agent.log') },
+      reviewer: {
         role: 'reviewer',
         ticket: 13,
         sha: base,
         reviewer: 'release',
         log: join(logs, 'review.log'),
       },
-      {
+      triage: { role: 'triage', issue: 13, base, log: join(logs, 'triage.log') },
+      'walk-stack': {
         role: 'walk-stack',
         ticket: 13,
         sha: base,
@@ -1192,7 +1203,7 @@ describe('the declarations of sandbox runs inside seatbelt() (ADR 0010)', () => 
         harness: join(walk, 'harness'),
         stackLog: join(walk, 'stack.log'),
       },
-      {
+      'walk-harness': {
         role: 'walk-harness',
         ticket: 13,
         base,
@@ -1201,15 +1212,15 @@ describe('the declarations of sandbox runs inside seatbelt() (ADR 0010)', () => 
         channel: [join(walk, 'from-child'), join(walk, 'to-child')],
         stackLog: join(walk, 'stack.log'),
       },
-      {
+      'store-fill': {
         role: 'store-fill',
         base,
         branch: 'conductor-pnpm-fetch/probe',
         store: { path: filled, locks: filled },
       },
-      { role: 'hooks-check', base, branch: 'conductor-hooks-check/probe' },
-    ];
-    for (const request of requests) {
+      'hooks-check': { role: 'hooks-check', base, branch: 'conductor-hooks-check/probe' },
+    };
+    for (const request of Object.values<RunSiteRequest>(requests)) {
       sites.push({ role: request.role, site: await runSites.open(request) });
     }
     runs = sandboxRunsDir(fixture.clone);
@@ -1219,12 +1230,23 @@ describe('the declarations of sandbox runs inside seatbelt() (ADR 0010)', () => 
     for (const { site } of sites.reverse()) await site.close();
   });
 
-  it('declares every site open, one file each', async () => {
-    expect(sites).toHaveLength(6);
-    expect(await readdir(runs)).toHaveLength(6);
+  /** The roles of the declarations there now, as the host reads them. */
+  const declaredRoles = async () =>
+    (
+      await Promise.all(
+        (await readdir(runs)).map(
+          async (name) =>
+            (JSON.parse(await readFile(join(runs, name), 'utf8')) as SandboxRunDeclaration).role,
+        ),
+      )
+    ).sort();
+
+  it('declares every site open, one file each, a site for every role of the table', async () => {
+    expect(sites.map(({ role }) => role).sort()).toEqual(ROLES);
+    expect(await declaredRoles()).toEqual(ROLES);
   });
 
-  it.each(['agent', 'reviewer', 'walk-stack', 'walk-harness', 'store-fill', 'hooks-check'])(
+  it.each(ROLES)(
     "the %s's sandbox can neither read nor write the declarations, its own or another's",
     async (role) => {
       const { site } = sites.find((open) => open.role === role)!;
@@ -1253,7 +1275,12 @@ describe('the declarations of sandbox runs inside seatbelt() (ADR 0010)', () => 
   );
 
   it('withdraws each declaration as its site closes', async () => {
-    for (const { site } of sites.splice(0).reverse()) await site.close();
+    for (const { role, site } of sites.splice(0).reverse()) {
+      const before = await declaredRoles();
+      expect(before, role).toContain(role);
+      await site.close();
+      expect(await declaredRoles(), role).toEqual(before.filter((left) => left !== role));
+    }
     expect(await readdir(runs)).toEqual([]);
   });
 });

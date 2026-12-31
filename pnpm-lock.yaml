@@ -205,14 +205,14 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
-  '@ai-hero/sandcastle@0.20.0': 19ea199e18bb89f1ed82cb380584177eae671a7e07387917ca2d23a23895442d
+  '@ai-hero/sandcastle@0.21.0': 2d271a26b329c644e036a663fd8f0f669ad72c19690e1fed7225df81c7682e2e
 
 importers:
   .:
     dependencies:
       '@ai-hero/sandcastle':
-        specifier: 0.20.0
-        version: 0.20.0(patch_hash=19ea199e18bb89f1ed82cb380584177eae671a7e07387917ca2d23a23895442d)
+        specifier: 0.21.0
+        version: 0.21.0(patch_hash=2d271a26b329c644e036a663fd8f0f669ad72c19690e1fed7225df81c7682e2e)
     devDependencies:
       '@eslint/js':
         specifier: 10.0.1
@@ -241,10 +241,10 @@ importers:
     publishDirectory: .package
 
 packages:
-  '@ai-hero/sandcastle@0.20.0':
+  '@ai-hero/sandcastle@0.21.0':
     resolution:
       {
-        integrity: sha512-/psl70UeYzQTD6qYWFOwnLop/2DeDNNKHLkmuJDk1sKyrWjM7+RYu+YcrEyRJcF8qfntK8DVJZubBZ8O+k4bNA==,
+        integrity: sha512-PMVhGYdhyXOJwuzQk0w1W+fuzwjmkT3StiSwFHsmRt6f9fZzy/pANFQOK8KqYIyXIHfi0ojeh3PR2rFgg1gmMw==,
       }
     hasBin: true
     peerDependencies:
@@ -1834,7 +1834,7 @@ packages:
     engines: { node: '>=10' }
 
 snapshots:
-  '@ai-hero/sandcastle@0.20.0(patch_hash=19ea199e18bb89f1ed82cb380584177eae671a7e07387917ca2d23a23895442d)':
+  '@ai-hero/sandcastle@0.21.0(patch_hash=2d271a26b329c644e036a663fd8f0f669ad72c19690e1fed7225df81c7682e2e)':
     dependencies:
       '@clack/prompts': 1.9.0
       '@standard-schema/spec': 1.1.0

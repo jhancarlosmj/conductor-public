@@ -25,6 +25,7 @@ import { TrustedCopies } from '../src/site-copies.ts';
 import { siteSandbox } from '../src/site-sandbox.ts';
 import { trustedClone } from '../src/trusted-clone.ts';
 import { ENV } from './git-fixture.ts';
+import { keepOutput } from './kept-output.ts';
 import { commandsOf } from './reviewer-commands.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -107,12 +108,10 @@ it("runs the release reviewer's check with exit 0 inside seatbelt(), with no Orc
   const prompt = await readFile(join(ROOT, '.claude/reviewers/release-reviewer.md'), 'utf8');
   const commands = commandsOf(prompt);
   expect(commands.at(-1)).toBe('pnpm run check:agent');
-  const logs = await mkdtemp(join(tmpdir(), 'conductor-agent-check-log-'));
   for (const [index, command] of commands.entries()) {
     const run = await sandbox.exec(`${env} ${command}`);
     // The whole output, for a failure the last lines do not explain.
-    const log = join(logs, `${index}.log`);
-    await writeFile(log, run.stdout + run.stderr);
+    const log = await keepOutput(ROOT, `agent-check-${index}`, run.stdout + run.stderr);
     expect(
       run.exitCode,
       `${command}\n${(run.stdout + run.stderr).slice(-4000)}\n\nWhole output: ${log}`,

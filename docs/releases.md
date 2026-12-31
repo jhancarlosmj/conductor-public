@@ -68,12 +68,12 @@ on the issue a link to the private issue, and closes it.
 
 ## Patched dependencies
 
-The Conductor pins Sandcastle 0.20.0 and patches it locally (ADR 0007).
-0.20.0 fixes mattpocock/sandcastle#1915 itself: it moves each folder a sandbox
-can write where no sandbox writes before it removes it, so a process the agent
-left behind can no longer swap one for a link and have a folder of the host
-emptied. The patch, `patches/@ai-hero__sandcastle@0.20.0.patch`, keeps two
-things 0.20.0 does not do.
+The Conductor pins Sandcastle 0.21.0 and patches it locally (ADR 0007).
+Since 0.20.0, Sandcastle moves each folder a sandbox can write where no
+sandbox writes before it removes it (mattpocock/sandcastle#1915), and since
+0.21.0 it reads `.sandcastle/.env` only as a plain file and keeps a sandbox
+from writing it. The patch, `patches/@ai-hero__sandcastle@0.21.0.patch`, keeps
+two things 0.21.0 does not do.
 
 - `dist/unpin-tree.js` clears the flags, access lists and modes such a process
   can put on files and folders inside, once the folder is out of reach, so the
@@ -82,22 +82,19 @@ things 0.20.0 does not do.
   before the removal of `seatbelt()`'s and `bwrap()`'s private folders, as the
   sandbox closes and on shutdown, and of each worktree and record that
   `remove()` and `pruneStale` move aside.
-- `dist/read-env-file.js` changes how Sandcastle reads `<repo>/.sandcastle/.env`
-  on the host, where it takes each sandbox's environment from (ADR 0008). It
-  reads it only as a plain file of its own, with one link count and no more
-  than 1 MiB, in a plain folder, with no link on the way, and `resolveEnv`
-  takes `CLAUDE_CODE_OAUTH_TOKEN` alone from it, with no value taken from the
-  host's environment when the key has none. Any other key could widen a
-  sandbox: `DEVELOPER_DIR` adds a folder to what `seatbelt()` lets it read.
-  Without the patch, `SSH_AUTH_SOCK=` gave a sandbox the user's ssh-agent, and
-  a link there could bring any file of the host, the project's token included.
+- `resolveEnv`, in `dist/index.js`, takes each sandbox's environment from
+  `<repo>/.sandcastle/.env` on the host (ADR 0008). Patched, it takes
+  `CLAUDE_CODE_OAUTH_TOKEN` alone, with no value taken from the host's
+  environment when the key has none, and refuses a file larger than 1 MiB.
+  Without the patch, `SSH_AUTH_SOCK=` would give a sandbox the user's
+  ssh-agent.
 
 pnpm applies the patch on every install, from `patchedDependencies` in
 `pnpm-workspace.yaml`. `src/sandcastle-patch.test.ts` fails in `pnpm run check`
 if the installed Sandcastle is not the version `package.json` pins, if a
 folder a sandbox writes is removed in place or not all of it goes, or if the
 read of `.sandcastle/.env` changes. `docs/upstream/sandcastle-issue.md` holds
-the text of an upstream issue for both parts, not yet sent.
+what was sent upstream for both parts, and what came of it.
 
 ### Updating Sandcastle
 
@@ -118,7 +115,8 @@ the text of an upstream issue for both parts, not yet sent.
    that rewrites `.sandcastle/.env`,
    `pnpm run test:seatbelt test/probes -t "second adversarial review of #8"`,
    must pass.
-4. pnpm 12 refuses a version younger than its minimum release age. Name the
-   exact version in `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` only
-   when the update cannot wait, and remove the entry once the version is old
+4. For a version younger than its minimum release age, pnpm 12 adds an entry
+   for it to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` by itself and
+   installs it: it stops nothing. Wait for that age unless a person decides
+   the update cannot wait, and remove the entry once the version is old
    enough.

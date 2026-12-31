@@ -1,6 +1,6 @@
 {
   "name": "@jhancarlosmj/conductor",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "Runs coding agents on a GitHub repository's tickets inside macOS sandboxes.",
   "license": "MIT",
   "repository": {
@@ -48,7 +48,7 @@
     "build:web": "node orca-plugin/scripts/build-web.ts"
   },
   "dependencies": {
-    "@ai-hero/sandcastle": "0.20.0"
+    "@ai-hero/sandcastle": "0.21.0"
   },
   "bundleDependencies": [
     "@ai-hero/sandcastle"

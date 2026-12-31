@@ -73,7 +73,9 @@ const holdsSecret = async (dir: string): Promise<boolean> => {
  * holding a prototype, with the secret beside it, outside any path to copy.
  */
 const setUp = async (files: Record<string, string> = { '.gitignore': 'prototype/\n' }) => {
-  const dir = await mkdtemp(join(tmpdir(), 'conductor-ignored-test-'));
+  // A short name: the socket a test plants in `from` must fit in 103 bytes,
+  // inside the run's own temporary folder (vitest.temp-dir.ts).
+  const dir = await mkdtemp(join(tmpdir(), 'conductor-ign-'));
   const worktree = join(dir, 'worktree');
   const from = join(dir, 'from');
   await run('git', ['init', '--quiet', worktree], { env: ENV });

@@ -1,9 +1,10 @@
 // What the Conductor needs of the Sandcastle it has installed (ADR 0007): the
 // version it pins, no removal in place of a folder a sandbox can write
 // (mattpocock/sandcastle#1915, fixed upstream in 0.20.0), and the local patch
-// that 0.20.0 still needs: such a removal takes all of the folder whatever a
-// process left behind pinned in it, and the host's read of .sandcastle/.env
-// takes the token alone, from a plain file. These read the Sandcastle
+// that 0.21.0 still needs: such a removal takes all of the folder whatever a
+// process left behind pinned in it, and the host takes the token alone from
+// .sandcastle/.env, never a value of its own, and no file over 1 MiB. 0.21.0
+// itself refuses a file that is not plain. These read the Sandcastle
 // installed, so an update that loses any of it fails here, not in a run.
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -33,11 +34,12 @@ import {
   runOnHost,
   sandcastleDist,
 } from '../test/sandcastle-dist.ts';
+import { describeError } from './moves.ts';
 
 const run = promisify(execFile);
 
 /** The Sandcastle version package.json pins, and the patch is made for. */
-const PINNED = '0.20.0';
+const PINNED = '0.21.0';
 
 interface PrivateDirs {
   readonly root: string;
@@ -86,7 +88,6 @@ describe('the Sandcastle the Conductor runs (ADR 0007)', () => {
     expect(manifest.version).toBe(PINNED);
     expect(ours.dependencies['@ai-hero/sandcastle']).toBe(PINNED);
     expect(existsSync(join(sandcastleDist, 'unpin-tree.js'))).toBe(true);
-    expect(existsSync(join(sandcastleDist, 'read-env-file.js'))).toBe(true);
   });
 
   it("moves seatbelt()'s private home and tmp to a folder no sandbox writes before removing them, as the sandbox closes", async () => {
@@ -217,7 +218,7 @@ describe('the Sandcastle the Conductor runs (ADR 0007)', () => {
   );
 });
 
-describe("the local patch of Sandcastle: the host's read of .sandcastle/.env", () => {
+describe("the host's read of .sandcastle/.env, by 0.21.0 and the local patch", () => {
   // The one key the Conductor writes there; each probe uses it, so none
   // passes only because another key is dropped.
   const TOKEN = 'CLAUDE_CODE_OAUTH_TOKEN';
@@ -275,13 +276,12 @@ describe("the local patch of Sandcastle: the host's read of .sandcastle/.env", (
     const defining = files.filter(({ text }) => text.includes('var resolveEnv ='));
     expect(defining.map(({ path }) => path)).toEqual(['index.js']);
     const resolve = body(defining[0]!.text, 'var resolveEnv =');
-    expect(resolve).toContain('readEnvFile(repoDir)');
-    expect(resolve).not.toContain('parseEnvFile(');
+    expect(resolve).toContain('parseEnvFile(repoDir)');
+    expect(resolve).toContain('ENV_FILE_KEYS.has(key)');
+    expect(resolve).not.toContain('process.env');
     const count = (text: string, part: string) => text.split(part).length - 1;
     for (const { path, text } of files) {
-      if (path === 'read-env-file.js') continue;
-      // Upstream's own read of the file is left with no caller.
-      expect(count(text, 'parseEnvFile('), path).toBe(0);
+      expect(count(text, 'parseEnvFile('), path).toBe(path === 'index.js' ? 1 : 0);
       expect(count(text, 'readEnvFile('), path).toBe(path === 'index.js' ? 1 : 0);
       if (path === 'main.js') {
         // The CLI, which the Conductor never runs: the name only in init's
@@ -291,7 +291,16 @@ describe("the local patch of Sandcastle: the host's read of .sandcastle/.env", (
         );
         expect(text, path).not.toContain('resolveEnv');
       } else {
-        expect(text, path).not.toMatch(/["'`]\.env["'`]|\.sandcastle\/\.env/);
+        // Two more name it, and read nothing of it: parseEnvFile's own path,
+        // and envFileToProtect, which keeps a sandbox from writing it.
+        const named = ['var parseEnvFile =', 'var envFileToProtect =']
+          .filter((definition) => text.includes(definition))
+          .map((definition) => body(text, definition));
+        for (const part of named) expect(part, path).not.toMatch(/\breadText|\breadFile\(/);
+        const rest = named
+          .reduce((left, part) => left.replace(part, ''), text)
+          .replaceAll(/^\s*\/\/.*$/gm, '');
+        expect(rest, path).not.toMatch(/["'`]\.env["'`]|\.sandcastle\/\.env/);
       }
     }
   });
@@ -332,28 +341,60 @@ describe("the local patch of Sandcastle: the host's read of .sandcastle/.env", (
     expect(await seen(repo, TOKEN)).toBe('');
   });
 
-  it('follows no link at .env, to a file outside', async () => {
+  /** What a ticket's comment says of a sandbox on `repo` that did not start. */
+  const refusal = async (repo: string): Promise<string> =>
+    seen(repo, TOKEN).then(
+      (value) => {
+        throw new Error(`the sandbox started, its token ${value ? 'set' : 'empty'}`);
+      },
+      (error: unknown) => describeError(error),
+    );
+
+  it('refuses a link at .env to a file outside, saying why and nothing of that file (#88)', async () => {
     const { repo, outside } = await repoAndOutside();
     await writeFile(join(outside, 'secrets'), `${TOKEN}=outside-secret\n`);
     await symlink(join(outside, 'secrets'), join(repo, '.sandcastle', '.env'));
 
-    expect(await seen(repo, TOKEN)).toBe('');
+    const said = await refusal(repo);
+    expect(said).toContain('.sandcastle/.env must be a plain file, but it is a symlink');
+    expect(said).not.toContain('outside-secret');
   });
 
-  it('follows no link at .sandcastle, to a folder outside that holds a .env', async () => {
+  it('refuses a link at .sandcastle to a folder outside that holds a .env (#88)', async () => {
     const { repo, outside } = await repoAndOutside();
     await writeFile(join(outside, '.env'), `${TOKEN}=outside-secret\n`);
     await rm(join(repo, '.sandcastle'), { recursive: true });
     await symlink(outside, join(repo, '.sandcastle'));
 
-    expect(await seen(repo, TOKEN)).toBe('');
+    const said = await refusal(repo);
+    expect(said).toContain('.sandcastle is not a plain directory');
+    expect(said).not.toContain('outside-secret');
   });
 
-  it('reads no hard link to a file outside', async () => {
+  it('refuses a hard link to a file outside (#88)', async () => {
     const { repo, outside } = await repoAndOutside();
     await writeFile(join(outside, 'secrets'), `${TOKEN}=outside-secret\n`);
     await link(join(outside, 'secrets'), join(repo, '.sandcastle', '.env'));
 
-    expect(await seen(repo, TOKEN)).toBe('');
+    const said = await refusal(repo);
+    expect(said).toContain('it has more than one hard link');
+    expect(said).not.toContain('outside-secret');
+  });
+
+  it('refuses a file larger than 1 MiB, and reads one of 1 MiB (#88)', async () => {
+    const { repo } = await repoAndOutside();
+    const env = join(repo, '.sandcastle', '.env');
+    const line = `${TOKEN}=plain\n`;
+    await writeFile(env, line + '#'.repeat(1024 * 1024 - line.length));
+    expect(await seen(repo, TOKEN)).toBe('plain');
+
+    await writeFile(env, line + '#'.repeat(1024 * 1024 - line.length + 1));
+    expect(await refusal(repo)).toContain('it is larger than 1 MiB');
+  });
+
+  it("lets seatbelt() read a DEVELOPER_DIR only from its own options or the host's environment (#88)", async () => {
+    const { text } = await fileDefining('var trustedDeveloperDir =');
+    expect(body(text, 'var trustedDeveloperDir =')).toContain('trusted.includes(dir) ? dir');
+    expect(text).toContain('trustedDeveloperDir(options.env, provider, hostDeveloperDir)');
   });
 });

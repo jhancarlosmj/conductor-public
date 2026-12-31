@@ -135,7 +135,8 @@ aún` for the tickets with the ready label that `isReady()` refuses, such as a b
 The board is read again when a tick ends (its `--- Tick ended: … ---` line, not each line
 of progress) or a ticket's journal changes, and once a minute, so a brake or a label set
 by hand between two ticks shows within the minute. The open ticket's record is read again
-only when its own journal changes. Requests that come within two seconds of each other
+only when its own journal changes. Once it is done, the panel lets it go and shows the
+board; a done ticket opened from the board stays until the panel closes. Requests that come within two seconds of each other
 make one read, and no two reads overlap, since each asks the tracker several times. Each
 read lists the open issues and, at the same time, the closed ones that carry a state label,
 the only closed ones the board shows (jhancarlosmj/conductor#42). It asks for the label

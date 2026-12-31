@@ -9,6 +9,14 @@
   as the package carries it, built in `dist/`
   (`pnpm run check:panel`, which needs the `orca` CLI). `pnpm run test` runs
   the whole fast suite at once.
+- Every vitest run, whatever its config, makes a folder of its own in the
+  host's temporary folder (`vt-*`), points `TMPDIR` at it and removes it once
+  the run ends, passed or failed, following no link a test planted
+  (`vitest.temp-dir.ts`, the `globalSetup` of every config). A test may leave
+  what it makes in `tmpdir()`; a folder that will not go fails the run, with
+  its path. `test/run-temp.test.ts` runs each config to check it. Output a
+  person reads after a failure goes through `keepOutput`
+  (`test/kept-output.ts`), which writes it outside that folder.
 - `pnpm run test:github`: the GitHub adapter against a test repository. It
   opens issues and pull requests there and sets commit statuses on its own
   branches. Needs `CONDUCTOR_TEST_REPO=owner/name`.

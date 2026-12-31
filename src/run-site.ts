@@ -194,7 +194,7 @@ export class RunSites implements RunSiteOpener {
         gitPaths,
         mounts,
       }),
-    // The typings of 0.20.0 tell no provider from an isolated one, which head
+    // The typings of 0.21.0 tell no provider from an isolated one, which head
     // refuses, so every provider reads as never there; seatbelt() is not one.
     createSandbox = (cwd, sandbox) =>
       sandcastleCreateSandbox({ branchStrategy: { type: 'head' }, cwd, sandbox: sandbox as never }),
